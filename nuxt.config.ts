@@ -1,16 +1,38 @@
+import { baseCsp } from './server/utils/contentSecurity'
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
-  devtools: { enabled: true },
-  modules: ['@nuxtjs/tailwindcss', '@nuxt/eslint'],
+  devtools: { enabled: false },
+  experimental: { componentIslands: false },
+  modules: ['@nuxt/eslint'],
+  vite: {
+    plugins: [
+      {
+        // Remove once Nuxt's Vite builder uses dev.sourcemap.css for both builds.
+        name: 'nuxt-css-sourcemap-compat',
+        config(config) {
+          if (config.css?.devSourcemap === undefined) return
+          const css = config.css.devSourcemap
+          delete config.css.devSourcemap
+          const sourcemap = config.dev?.sourcemap
+          if (typeof sourcemap !== 'boolean' && sourcemap?.css === undefined) {
+            return { dev: { sourcemap: { css } } }
+          }
+        },
+      },
+    ],
+  },
+  postcss: {
+    plugins: {
+      tailwindcss: {},
+      autoprefixer: {},
+    },
+  },
   typescript: {
     strict: true,
   },
-  css: ['~/app/assets/main.css', '~/app/assets/editor-page.css'],
-  alias: {
-    '@': '.',
-    '~': '.',
-  },
+  css: ['~/assets/main.css', '~/assets/editor-page.css'],
   app: {
     head: {
       title: 'merMDitor - Markdown Editor with Mermaid & LaTeX',
@@ -32,17 +54,7 @@ export default defineNuxtConfig({
     routeRules: {
       '/**': {
         headers: {
-          'Content-Security-Policy': [
-            "default-src 'self'",
-            "script-src 'self' 'unsafe-inline' https://va.vercel-scripts.com https://vercel.live",
-            "style-src 'self' 'unsafe-inline'",
-            "img-src 'self' data: https: blob:",
-            "font-src 'self' data:",
-            "connect-src 'self' https://api.github.com https://va.vercel-scripts.com https://vercel.com https://blob.vercel-storage.com https://*.blob.vercel-storage.com https://*.public.blob.vercel-storage.com blob:",
-            "frame-ancestors 'none'",
-            "base-uri 'self'",
-            "form-action 'self'",
-          ].join('; '),
+          'Content-Security-Policy': baseCsp,
           'X-Content-Type-Options': 'nosniff',
           'X-Frame-Options': 'DENY',
           'X-XSS-Protection': '1; mode=block',

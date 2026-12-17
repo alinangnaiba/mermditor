@@ -8,6 +8,18 @@ import { useRecentEmojis } from '../../app/composables/useRecentEmojis'
 import { createDefaultWorkspace } from '../../app/utils/workspace'
 
 describe('persistence guards', () => {
+  it.each(['clear', 'disable'])('removes old print data and backups on confirmed %s', (action) => {
+    const storage = useEditorPersistence()
+    localStorage.setItem('mermditor-print-content', 'private')
+    localStorage.setItem(WORKSPACE_BACKUP_PREFIX + '123', 'private')
+    localStorage.setItem('unrelated', 'keep')
+    if (action === 'clear') storage.confirmClearDataNow(() => {})
+    else storage.confirmDisableAutosave()
+    expect(Object.keys(localStorage)).not.toContain('mermditor-print-content')
+    expect(Object.keys(localStorage)).not.toContain(WORKSPACE_BACKUP_PREFIX + '123')
+    expect(localStorage.getItem('unrelated')).toBe('keep')
+  })
+
   it('backs up malformed workspace storage and keeps legacy content', () => {
     const rawWorkspace = '{"broken"'
     localStorage.setItem(WORKSPACE_STORAGE_KEY, rawWorkspace)

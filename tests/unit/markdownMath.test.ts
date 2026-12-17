@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { renderMarkdown } from '../../app/utils/markdownItRenderer'
 
+it('renders remote images as optional links while keeping local images inline', async () => {
+  const html = await renderMarkdown(
+    '![Logo](https://example.invalid/logo.png) ![Icon](/favicon.ico)'
+  )
+  expect(html).toContain('href="https://example.invalid/logo.png"')
+  expect(html).toContain('rel="noreferrer noopener"')
+  expect(html).not.toContain('src="https:')
+  expect(html).toContain('src="/favicon.ico"')
+})
+
 describe('markdown math blocks', () => {
   it('does not parse a setext underline inside $$ as a heading', async () => {
     const html = await renderMarkdown('Some text\n\n$$\n2\n=\n1\n$$\n\nSome more text')

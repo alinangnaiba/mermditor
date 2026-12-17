@@ -18,6 +18,20 @@
 - Accessible keyboard shortcuts for core actions
 - Non‑destructive floating Find/Replace panel that stays until explicitly closed
 
+## Development and deployment
+
+Use Node 24.24.0 or a newer Node 24 security release and pnpm 11.15.1. Install with `pnpm install --frozen-lockfile`. Run `pnpm check`, `pnpm audit` and `pnpm build` before release. Set `PLAYWRIGHT_PRODUCTION=1` to run `pnpm test:e2e` against a local production build.
+
+### Document privacy
+
+External Markdown images appear as links. Preview and PDF rendering pause above 500,000 characters. Editing and Markdown downloads remain available. Print preview receives a document once from the editor tab. Reopen it from Export after a reload. Clear Data and disabling autosave remove saved documents and local recovery copies after confirmation.
+
+### Feedback service
+
+Use the settings in `.env.example`. Set `APP_ORIGIN` to the public HTTPS origin that receives QStash callbacks. The worker verifies the exact destination. Titles, descriptions and successfully attached files are public. Upload errors remain in the browser.
+
+For Vercel or multiple replicas, set both `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` for a dedicated Redis database. It shares rate counters and keeps GitHub issue references for seven days so delivery retries can resume after an email failure. Without these settings, counters and recent issue references are local to one process and reset on restart. Only Vercel's managed client IP header is trusted when `VERCEL=1`. Other deployments use the socket address. Apply per-client controls at your reverse proxy.
+
 ## Core Technologies
 
 | Domain              | Technology                                                        |

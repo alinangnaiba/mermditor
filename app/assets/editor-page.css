@@ -547,6 +547,8 @@
 }
 
 .editor-preview-inner {
+  /* Keep author-supplied layout classes inside the preview pane. */
+  contain: paint;
   background: var(--preview-canvas);
 }
 
@@ -705,6 +707,7 @@
 }
 .welcome {
   position: absolute;
+  z-index: 1;
   top: clamp(64px, 20%, 180px);
   left: 50%;
   transform: translateX(-50%);

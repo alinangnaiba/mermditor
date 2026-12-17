@@ -1,55 +1,28 @@
-const rateLimitMap = new Map<string, { count: number; resetTime: number }>()
+import { isIP } from 'node:net'
+import { createHash } from 'node:crypto'
+import { consumeQuota } from '../utils/feedbackState'
 
-type RateLimitEvent = {
-  path?: string
-  method?: string
-  node: {
-    req: {
-      headers: Record<string, string | string[] | undefined>
-      socket: {
-        remoteAddress?: string | null
-      }
-    }
-  }
-}
+export default defineEventHandler(async (event) => {
+  const path = event.path.split('?')[0]!.toLowerCase()
+  // Signed worker deliveries use signature validation and a separate body budget.
+  if (path === '/api/jobs/process-feedback') return
 
-export default defineEventHandler((event: RateLimitEvent) => {
-  // QStash worker routes are authenticated by signature and may legitimately
-  // burst on retries; don't apply IP-based rate limiting to them.
-  if (event.path?.startsWith('/api/jobs/')) {
-    return
-  }
+  const api = path.startsWith('/api/')
+  const page =
+    event.method === 'GET' && /^\/(?:editor|guide|feedback|print-preview)?\/?$/.test(path)
+  if (!api && !page) return
 
-  const xForwardedFor = event.node.req.headers['x-forwarded-for']
+  const forwarded =
+    process.env.VERCEL === '1' ? getHeader(event, 'x-vercel-forwarded-for')?.trim() : undefined
   const ip =
-    typeof xForwardedFor === 'string'
-      ? xForwardedFor.split(',')[0]?.trim() || 'unknown'
-      : Array.isArray(xForwardedFor)
-        ? xForwardedFor[0]?.trim() || 'unknown'
-        : event.node.req.socket.remoteAddress || 'unknown'
-
-  const now = Date.now()
-  const isAttachmentUpload = event.path?.startsWith('/api/feedback-attachments/upload')
-  // Reading public pages, including reloading an editor, must not consume the API quota.
-  const isPage =
-    event.method === 'GET' &&
-    /^\/(?:editor|guide|feedback|print-preview)?\/?(?:\?|$)/.test(event.path ?? '')
-  const limit = isPage ? 120 : isAttachmentUpload ? 25 : 10
-  const window = 60000 // 1 minute
-  const bucket = isPage ? 'page' : isAttachmentUpload ? 'feedback-attachments' : 'default'
-  const key = `${bucket}:${ip}`
-
-  const record = rateLimitMap.get(key)
-
-  if (!record || now > record.resetTime) {
-    rateLimitMap.set(key, { count: 1, resetTime: now + window })
-  } else {
-    record.count++
-    if (record.count > limit) {
-      throw createError({
-        statusCode: 429,
-        statusMessage: 'Too many requests. Please try again later.',
-      })
-    }
+    forwarded && isIP(forwarded) ? forwarded : event.node.req.socket.remoteAddress || 'unknown'
+  const bucket = page ? 'page' : path.startsWith('/api/feedback-attachments/') ? 'upload' : 'api'
+  const limit = page ? 120 : bucket === 'upload' ? 25 : 10
+  const key = bucket + ':' + createHash('sha256').update(ip).digest('hex')
+  if (!(await consumeQuota(key, limit))) {
+    throw createError({
+      statusCode: 429,
+      statusMessage: 'Too many requests. Please try again later.',
+    })
   }
 })

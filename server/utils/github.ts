@@ -1,6 +1,6 @@
 import { validateGitHubToken } from './validator'
 import { logError } from '../../utils/logging'
-import type { FeedbackAttachment, FeedbackAttachmentUploadFailure } from './feedbackAttachments'
+import type { FeedbackAttachment } from './feedbackAttachments'
 
 export interface CreateIssueInput {
   title: string
@@ -25,8 +25,7 @@ export const formatPublicIssueBody = (
   description: string,
   hasEmail: boolean,
   feedbackId: string,
-  attachments: FeedbackAttachment[] = [],
-  attachmentUploadFailures: FeedbackAttachmentUploadFailure[] = []
+  attachments: FeedbackAttachment[] = []
 ): string => {
   const timestamp = new Date().toISOString()
   const attachmentSection = attachments.length
@@ -34,19 +33,21 @@ export const formatPublicIssueBody = (
         .map((attachment) => `- [${attachment.filename}](${attachment.url})`)
         .join('\n')}\n`
     : ''
-  const uploadFailureSection = attachmentUploadFailures.length
-    ? `\n## Attachment Upload Failures\n${attachmentUploadFailures
-        .map((failure) => `- ${failure.filename}: ${failure.error}`)
-        .join('\n')}\n`
-    : ''
+  // Plain, indented text prevents user Markdown from creating mentions, links or images.
+  const details = description
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map((line) => '    ' + line)
+    .join('\n')
 
   return `## ${type.charAt(0).toUpperCase() + type.slice(1)}
 
 **Description:**
-${description}
+
+${details}
 
 ${hasEmail ? '**Contact:** Provided privately\n' : ''}
-${attachmentSection}${uploadFailureSection}
+${attachmentSection}
 ---
 
 **Submission Details:**

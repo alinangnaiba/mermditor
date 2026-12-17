@@ -1,6 +1,6 @@
-export default defineEventHandler(() => {
-  // The CSRF middleware handles token generation for GET /api/* requests.
-  // This endpoint exists solely to trigger that middleware so the client
-  // can obtain a valid csrf-token cookie before submitting the form.
-  return { ok: true }
+import { feedbackFolder } from '../utils/feedbackAttachments'
+
+export default defineEventHandler((event) => {
+  setHeader(event, 'Cache-Control', 'no-store')
+  return { ok: true, uploadFolder: feedbackFolder(event.context.csrfToken) }
 })

@@ -190,10 +190,16 @@ export const useEditorPersistence = () => {
     }, AUTOSAVE_INTERVAL_MS)
   }
 
+  const removeSavedDocuments = (): void => {
+    localStorage.removeItem(WORKSPACE_STORAGE_KEY)
+    localStorage.removeItem(LEGACY_CONTENT_STORAGE_KEY)
+    localStorage.removeItem('mermditor-print-content')
+    for (const key of listWorkspaceBackups()) localStorage.removeItem(key)
+  }
+
   const clearWorkspaceStorage = (): void => {
     try {
-      localStorage.removeItem(WORKSPACE_STORAGE_KEY)
-      localStorage.removeItem(LEGACY_CONTENT_STORAGE_KEY)
+      removeSavedDocuments()
       localStorage.removeItem(AUTOSAVE_STORAGE_KEY)
       localStorage.removeItem(RECENT_EMOJIS_STORAGE_KEY)
     } catch {
@@ -241,8 +247,7 @@ export const useEditorPersistence = () => {
 
     try {
       localStorage.setItem(AUTOSAVE_STORAGE_KEY, 'false')
-      localStorage.removeItem(WORKSPACE_STORAGE_KEY)
-      localStorage.removeItem(LEGACY_CONTENT_STORAGE_KEY)
+      removeSavedDocuments()
     } catch {
       /* ignore storage errors */
     }

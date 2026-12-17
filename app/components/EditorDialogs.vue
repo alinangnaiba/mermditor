@@ -23,7 +23,7 @@
   <ConfirmModal
     :is-open="confirmAutosaveOff"
     title="Disable autosave?"
-    message="This will turn off autosave and delete your saved content."
+    message="This will turn off autosave and delete saved documents, recovery backups and stored print previews."
     confirm-text="Disable and delete"
     cancel-text="Cancel"
     @confirm="confirmDisableAutosave"
@@ -32,7 +32,7 @@
   <ConfirmModal
     :is-open="confirmClearData"
     title="Clear data?"
-    message="This will clear all workspace files, including unsaved changes, and turn autosave off."
+    message="This will clear all workspace files, unsaved changes, recovery backups and stored print previews, and turn autosave off."
     confirm-text="Clear Data"
     cancel-text="Cancel"
     @confirm="confirmClearDataNow"

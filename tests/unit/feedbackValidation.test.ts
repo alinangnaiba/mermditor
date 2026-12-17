@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { validateFeedback } from '../../server/utils/validator'
 
+const folder = 'a'.repeat(64)
 const validFeedback = {
   type: 'Bug Report',
   title: 'Preview broke',
@@ -8,21 +9,15 @@ const validFeedback = {
 }
 
 describe('validateFeedback attachment metadata', () => {
-  it('accepts uploaded attachment URLs and failed upload records', () => {
+  it('accepts session-scoped attachment URLs', () => {
     const { valid, errors } = validateFeedback({
       ...validFeedback,
       attachments: [
         {
           filename: 'screenshot.png',
-          url: 'https://public.blob.vercel-storage.com/feedback/fb-1/screenshot.png',
+          url: `https://store.public.blob.vercel-storage.com/feedback/${folder}/screenshot.png`,
           contentType: 'image/png',
           size: 10 * 1024 * 1024,
-        },
-      ],
-      attachmentUploadFailures: [
-        {
-          filename: 'notes.txt',
-          error: 'Upload failed before feedback submission',
         },
       ],
     })
@@ -31,12 +26,25 @@ describe('validateFeedback attachment metadata', () => {
     expect(errors).toEqual([])
   })
 
+  it.each([
+    'https://example.org/a.png',
+    'http://store.public.blob.vercel-storage.com/a',
+    'https://store.public.blob.vercel-storage.com/outside/upload.png',
+  ])('rejects unrelated URLs %s', (url) => {
+    expect(
+      validateFeedback({
+        ...validFeedback,
+        attachments: [{ filename: 'test.png', contentType: 'image/png', size: 20, url }],
+      }).valid
+    ).toBe(false)
+  })
+
   it('rejects more than 10 attachment URL records', () => {
     const { valid, errors } = validateFeedback({
       ...validFeedback,
       attachments: Array.from({ length: 11 }, (_, index) => ({
         filename: `screenshot-${index}.png`,
-        url: `https://public.blob.vercel-storage.com/feedback/fb-1/screenshot-${index}.png`,
+        url: `https://store.public.blob.vercel-storage.com/feedback/${folder}/screenshot-${index}.png`,
         contentType: 'image/png',
         size: 100,
       })),
@@ -52,7 +60,7 @@ describe('validateFeedback attachment metadata', () => {
       attachments: [
         {
           filename: 'large.png',
-          url: 'https://public.blob.vercel-storage.com/feedback/fb-1/large.png',
+          url: `https://store.public.blob.vercel-storage.com/feedback/${folder}/large.png`,
           contentType: 'image/png',
           size: 10 * 1024 * 1024 + 1,
         },

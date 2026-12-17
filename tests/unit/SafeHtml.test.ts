@@ -3,6 +3,19 @@ import { createSSRApp, h, nextTick } from 'vue'
 import SafeHtml from '../../app/components/SafeHtml.vue'
 
 describe('SafeHtml', () => {
+  it('prevents external image loads and document styles while retaining local images and math', () => {
+    const wrapper = mount(SafeHtml, {
+      props: {
+        content:
+          '<p style="position:fixed">Note</p><img src="https://example.invalid/photo.png"><img src="/favicon.ico"><span class="katex"><span style="height:1em">a</span></span>',
+      },
+    })
+    expect(wrapper.get('p').attributes('style')).toBeUndefined()
+    expect(wrapper.html()).not.toContain('example.invalid')
+    expect(wrapper.html()).toContain('/favicon.ico')
+    expect(wrapper.get('.katex span').attributes('style')).toContain('1em')
+  })
+
   it('sanitizes unsafe html before rendering', () => {
     const wrapper = mount(SafeHtml, {
       props: {

@@ -119,6 +119,18 @@ export const createMarkdownItInstance = async (): Promise<MarkdownIt> => {
     console.warn('Some markdown-it plugins failed to load:', error)
   }
 
+  // Opening or printing someone else's document must not contact an image host.
+  const renderImage = md.renderer.rules.image!
+  md.renderer.rules.image = (tokens, idx, options, env, renderer) => {
+    const token = tokens[idx]!
+    const src = token.attrGet('src') ?? ''
+    if (/^(?:https?:)?\/\//i.test(src)) {
+      const label = md.utils.escapeHtml(token.content || 'Remote image')
+      return `<a href="${md.utils.escapeHtml(src)}" rel="noreferrer noopener" target="_blank">${label} (open image)</a>`
+    }
+    return renderImage(tokens, idx, options, env, renderer)
+  }
+
   // Custom renderer for task lists to match the active editor theme
   md.renderer.rules.list_item_open = function (tokens, idx, options, _env: StateCore, renderer) {
     const token = tokens[idx]

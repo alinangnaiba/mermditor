@@ -42,6 +42,7 @@ vi.mock('../../app/utils/previewSectionRenderer', () => ({
 }))
 
 vi.mock('../../app/composables/useMarkdownRenderer', () => ({
+  MAX_PREVIEW_CHARS: 500000,
   useMarkdownRenderer: () => ({
     renderMarkdownFragment: renderMarkdownFragmentMock,
     createMermaidPreviewHtml: createMermaidPreviewHtmlMock,
@@ -111,6 +112,22 @@ describe('useEditorPreview scheduling', () => {
     globalThis.cancelAnimationFrame = originalCancelAnimationFrame
     window.requestIdleCallback = originalRequestIdleCallback
     window.cancelIdleCallback = originalCancelIdleCallback
+  })
+
+  it('pauses oversized previews before parsing and resumes for smaller documents', async () => {
+    const root = document.createElement('div')
+    const preview = useEditorPreview({
+      editorViewRef: ref(null),
+      previewContainer: ref(document.createElement('div')),
+      previewContentRoot: ref(root),
+      editorTheme: ref('dark'),
+    })
+    preview.schedulePreviewRefresh('a'.repeat(500001))
+    expect(root.textContent).toContain('Preview paused')
+    expect(getMermaidSourceSignatureMock).not.toHaveBeenCalled()
+    expect(updatePreviewSectionsMock).not.toHaveBeenCalled()
+    await preview.refreshPreview('short')
+    expect(updatePreviewSectionsMock).toHaveBeenCalledTimes(1)
   })
 
   it('runs non-mermaid preview updates on the next frame when mermaid source is unchanged', async () => {

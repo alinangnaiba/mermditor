@@ -1,45 +1,49 @@
 import {
   ALLOWED_FEEDBACK_ATTACHMENT_TYPES,
+  attachmentPath,
   MAX_FEEDBACK_ATTACHMENT_BYTES,
   MAX_FEEDBACK_ATTACHMENTS,
 } from './feedbackAttachments'
 
-export const validateFeedback = (body: any): { valid: boolean; errors: string[] } => {
+export const validateFeedback = (input: unknown): { valid: boolean; errors: string[] } => {
   const errors: string[] = []
-  
+  if (!input || typeof input !== 'object' || Array.isArray(input))
+    return { valid: false, errors: ['Invalid feedback'] }
+  const body = input as Record<string, unknown>
+
   // Required fields
-  if (!body.title || typeof body.title !== 'string') {
+  if (typeof body.title !== 'string' || !sanitizeInput(body.title) || /[\r\n]/.test(body.title)) {
     errors.push('Title is required and must be a string')
   }
-  if (!body.description || typeof body.description !== 'string') {
+  if (typeof body.description !== 'string' || !sanitizeInput(body.description)) {
     errors.push('Description is required and must be a string')
   }
   if (!body.type || typeof body.type !== 'string') {
     errors.push('Type is required and must be a string')
   }
-  
+
   // Length limits
-  if (body.title && body.title.length > 200) {
+  if (typeof body.title === 'string' && body.title.length > 200) {
     errors.push('Title must be 200 characters or less')
   }
-  if (body.description && body.description.length > 5000) {
+  if (typeof body.description === 'string' && body.description.length > 5000) {
     errors.push('Description must be 5000 characters or less')
   }
-  
+
   // Type validation
   const validTypes = ['Bug Report', 'Feature Request', 'Improvement', 'Question', 'Other']
-  if (body.type && !validTypes.includes(body.type)) {
+  if (typeof body.type === 'string' && !validTypes.includes(body.type)) {
     errors.push('Invalid feedback type')
   }
-  
+
   // Email validation (if provided)
-  if (body.email && body.email.length > 0) {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!emailRegex.test(body.email)) {
+  if (body.email !== undefined && body.email !== '') {
+    if (
+      typeof body.email !== 'string' ||
+      body.email.length > 254 ||
+      !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(body.email)
+    ) {
       errors.push('Invalid email format')
-    }
-    if (body.email.length > 254) {
-      errors.push('Email must be 254 characters or less')
     }
   }
 
@@ -49,7 +53,10 @@ export const validateFeedback = (body: any): { valid: boolean; errors: string[] 
     } else {
       if (body.attachments.length > MAX_FEEDBACK_ATTACHMENTS) {
         errors.push('Attachments must include 10 files or fewer')
+        return { valid: false, errors }
       }
+      if (body.attachments.length && body.type !== 'Bug Report')
+        errors.push('Only bug reports accept attachments')
 
       for (const attachment of body.attachments) {
         if (!attachment || typeof attachment !== 'object') {
@@ -57,10 +64,14 @@ export const validateFeedback = (body: any): { valid: boolean; errors: string[] 
           continue
         }
 
-        if (typeof attachment.filename !== 'string' || !attachment.filename.trim()) {
+        if (
+          typeof attachment.filename !== 'string' ||
+          !attachment.filename.trim() ||
+          attachment.filename.length > 120
+        ) {
           errors.push('Each attachment must include a filename')
         }
-        if (typeof attachment.url !== 'string' || !isHttpUrl(attachment.url)) {
+        if (typeof attachment.url !== 'string' || !attachmentPath(attachment.url)) {
           errors.push('Each attachment must include a valid URL')
         }
         if (
@@ -71,7 +82,7 @@ export const validateFeedback = (body: any): { valid: boolean; errors: string[] 
         }
         if (
           typeof attachment.size !== 'number' ||
-          !Number.isFinite(attachment.size) ||
+          !Number.isSafeInteger(attachment.size) ||
           attachment.size <= 0
         ) {
           errors.push('Each attachment must include a valid size')
@@ -82,37 +93,7 @@ export const validateFeedback = (body: any): { valid: boolean; errors: string[] 
     }
   }
 
-  if (body.attachmentUploadFailures !== undefined) {
-    if (!Array.isArray(body.attachmentUploadFailures)) {
-      errors.push('Attachment upload failures must be an array')
-    } else if (body.attachmentUploadFailures.length > MAX_FEEDBACK_ATTACHMENTS) {
-      errors.push('Attachment upload failures must include 10 files or fewer')
-    } else {
-      for (const failure of body.attachmentUploadFailures) {
-        if (
-          !failure ||
-          typeof failure !== 'object' ||
-          typeof failure.filename !== 'string' ||
-          !failure.filename.trim() ||
-          typeof failure.error !== 'string' ||
-          !failure.error.trim()
-        ) {
-          errors.push('Each attachment upload failure must include a filename and error')
-        }
-      }
-    }
-  }
-  
   return { valid: errors.length === 0, errors }
-}
-
-const isHttpUrl = (value: string): boolean => {
-  try {
-    const url = new URL(value)
-    return url.protocol === 'https:' || url.protocol === 'http:'
-  } catch {
-    return false
-  }
 }
 
 // Sanitize function
@@ -126,6 +107,5 @@ export const sanitizeInput = (input: string): string => {
 export const validateGitHubToken = (token: string): boolean => {
   // GitHub tokens start with specific prefixes
   const validPrefixes = ['ghp_', 'github_pat_']
-  return validPrefixes.some(prefix => token.startsWith(prefix)) && 
-         token.length >= 40
+  return validPrefixes.some((prefix) => token.startsWith(prefix)) && token.length >= 40
 }

@@ -1,7 +1,10 @@
+import { parseRequestJson, readLimitedBody } from '../../utils/requestBody'
+import { validateFeedback } from '../../utils/validator'
+import { issueForFeedback } from '../../utils/feedbackState'
 import { Receiver } from '@upstash/qstash'
 import { createGitHubIssue, formatPublicIssueBody } from '../../utils/github'
 import { sendFeedbackNotification } from '../../utils/email'
-import type { FeedbackJob } from '../../utils/queue'
+import { workerUrl, type FeedbackJob } from '../../utils/queue'
 import { logError } from '../../../utils/logging'
 
 type ProcessFeedbackEvent = Parameters<typeof readRawBody>[0]
@@ -15,6 +18,11 @@ type ProcessFeedbackEvent = Parameters<typeof readRawBody>[0]
  * the app's CSRF middleware, since QStash (not a browser) calls it.
  */
 export default defineEventHandler(async (event: ProcessFeedbackEvent) => {
+  const signature = getHeader(event, 'upstash-signature')
+  if (!signature) {
+    throw createError({ statusCode: 401, statusMessage: 'Missing signature' })
+  }
+
   const currentSigningKey = process.env.QSTASH_CURRENT_SIGNING_KEY
   const nextSigningKey = process.env.QSTASH_NEXT_SIGNING_KEY
 
@@ -23,24 +31,29 @@ export default defineEventHandler(async (event: ProcessFeedbackEvent) => {
     throw createError({ statusCode: 500, statusMessage: 'Worker not configured' })
   }
 
-  const signature = getHeader(event, 'upstash-signature')
-  const rawBody = await readRawBody(event)
-
-  if (!signature || !rawBody) {
-    throw createError({ statusCode: 401, statusMessage: 'Missing signature' })
-  }
-
+  const rawBody = await readLimitedBody(event, 64 * 1024)
   const receiver = new Receiver({ currentSigningKey, nextSigningKey })
 
   const isValid = await receiver
-    .verify({ signature, body: rawBody })
+    .verify({ signature, body: rawBody, url: workerUrl() })
     .catch(() => false)
 
   if (!isValid) {
     throw createError({ statusCode: 401, statusMessage: 'Invalid signature' })
   }
 
-  const job = JSON.parse(rawBody) as FeedbackJob
+  const job = parseRequestJson(rawBody) as FeedbackJob
+  if (
+    !validateFeedback(job).valid ||
+    !/^[a-f0-9-]{36}$/.test(job.feedbackId) ||
+    typeof job.submittedAt !== 'string' ||
+    !Number.isFinite(Date.parse(job.submittedAt))
+  ) {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid feedback job' })
+  }
+  // Older publishers appended upload errors directly to the public description.
+  if (!job.attachments)
+    job.description = job.description.split('\n\n## Attachment Upload Failures\n')[0]!
 
   const issueTitle = `[${job.type.toUpperCase()}] ${job.title}`
   const issueBody = formatPublicIssueBody(
@@ -48,16 +61,17 @@ export default defineEventHandler(async (event: ProcessFeedbackEvent) => {
     job.description,
     Boolean(job.email),
     job.feedbackId,
-    job.attachments,
-    job.attachmentUploadFailures
+    job.attachments
   )
   const issueLabels = [job.type.toLowerCase(), 'user-feedback']
 
-  const issue = await createGitHubIssue({
-    title: issueTitle,
-    body: issueBody,
-    labels: issueLabels,
-  })
+  const issue = await issueForFeedback(job.feedbackId, () =>
+    createGitHubIssue({
+      title: issueTitle,
+      body: issueBody,
+      labels: issueLabels,
+    })
+  )
 
   await sendFeedbackNotification({
     type: job.type,
@@ -69,7 +83,6 @@ export default defineEventHandler(async (event: ProcessFeedbackEvent) => {
     feedbackId: job.feedbackId,
     submittedAt: job.submittedAt,
     attachments: job.attachments,
-    attachmentUploadFailures: job.attachmentUploadFailures,
   })
 
   return { success: true, issueNumber: issue.number }
