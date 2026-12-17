@@ -66,6 +66,7 @@ export interface PreviewSectionDescriptor {
   kind: 'markdown' | 'mermaid'
   key: string
   source: string
+  sourceOffset?: number
   mermaidSlot?: string
 }
 
@@ -139,6 +140,7 @@ export const splitMarkdownIntoPreviewSections = (markdown: string): PreviewSecti
         kind: 'markdown',
         key: `markdown:${markdownIndex++}`,
         source: markdownSource,
+        sourceOffset: lastIndex,
       })
     }
 
@@ -159,6 +161,7 @@ export const splitMarkdownIntoPreviewSections = (markdown: string): PreviewSecti
       kind: 'markdown',
       key: `markdown:${markdownIndex}`,
       source: trailingMarkdown,
+      sourceOffset: lastIndex,
     })
   }
 
@@ -317,13 +320,16 @@ export const cloneCachedMermaidSvg = (svg: string): string => {
       const newId = idMap.get(id)
       return newId ? `xlink:href="#${newId}"` : `xlink:href="#${id}"`
     })
-    .replace(/\b(aria-labelledby|aria-describedby)="([^"]*)"/g, (_, attrName: string, attrValue: string) => {
-      const newValue = attrValue
-        .split(/\s+/)
-        .map((token: string) => idMap.get(token) ?? token)
-        .join(' ')
-      return `${attrName}="${newValue}"`
-    })
+    .replace(
+      /\b(aria-labelledby|aria-describedby)="([^"]*)"/g,
+      (_, attrName: string, attrValue: string) => {
+        const newValue = attrValue
+          .split(/\s+/)
+          .map((token: string) => idMap.get(token) ?? token)
+          .join(' ')
+        return `${attrName}="${newValue}"`
+      }
+    )
 }
 
 export const processMermaidInMarkdown = (html: string): string => {
@@ -751,26 +757,23 @@ export const injectCachedMermaidSvgsIntoHtml = (
   const themeKey = (config?.cacheKey ?? 'dark') as MermaidRenderTheme
   let allCached = true
 
-  const result = html.replace(
-    /<div class="mermaid"([^>]*)><\/div>/g,
-    (match, attrs: string) => {
-      const idMatch = attrs.match(/\bid="([^"]*)"/)
-      const contentMatch = attrs.match(/\bdata-content="([^"]*)"/)
-      if (!idMatch || !contentMatch) return match
+  const result = html.replace(/<div class="mermaid"([^>]*)><\/div>/g, (match, attrs: string) => {
+    const idMatch = attrs.match(/\bid="([^"]*)"/)
+    const contentMatch = attrs.match(/\bdata-content="([^"]*)"/)
+    if (!idMatch || !contentMatch) return match
 
-      const id = idMatch[1] ?? ''
-      const content = decodeMermaidSource(contentMatch[1] ?? '')
-      const cached = mermaidCache.get(`${themeKey}:${content}`)
+    const id = idMatch[1] ?? ''
+    const content = decodeMermaidSource(contentMatch[1] ?? '')
+    const cached = mermaidCache.get(`${themeKey}:${content}`)
 
-      if (!cached) {
-        allCached = false
-        return match
-      }
-
-      const clonedSvg = cloneCachedMermaidSvg(cached.svg)
-      return `<div class="mermaid" id="${id}" data-processed="true" data-content="${contentMatch[1]}" data-theme-key="${themeKey}">${clonedSvg}</div>`
+    if (!cached) {
+      allCached = false
+      return match
     }
-  )
+
+    const clonedSvg = cloneCachedMermaidSvg(cached.svg)
+    return `<div class="mermaid" id="${id}" data-processed="true" data-content="${contentMatch[1]}" data-theme-key="${themeKey}">${clonedSvg}</div>`
+  })
 
   return allCached ? result : null
 }

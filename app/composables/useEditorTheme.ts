@@ -31,7 +31,7 @@ export const useEditorTheme = () => {
     }
   }
 
-  const editorTheme = ref<EditorTheme>(loadInitialEditorTheme())
+  const editorTheme = ref<EditorTheme>('dark')
 
   const applyDocumentTheme = (theme: EditorTheme): void => {
     if (!import.meta.client) return
@@ -55,10 +55,7 @@ export const useEditorTheme = () => {
     }
   }
 
-  const setEditorThemeRuntime = (
-    runtime: EditorThemeRuntime,
-    compartment: Compartment
-  ): void => {
+  const setEditorThemeRuntime = (runtime: EditorThemeRuntime, compartment: Compartment): void => {
     editorThemeRuntime = runtime
     editorThemeCompartment = compartment
   }
@@ -136,6 +133,7 @@ export const useEditorTheme = () => {
 
   return {
     editorTheme,
+    loadInitialEditorTheme,
     applyDocumentTheme,
     clearDocumentTheme,
     persistEditorTheme,

@@ -2,11 +2,12 @@
   <div class="flex flex-1 flex-col overflow-hidden sm:flex-row">
     <div
       v-show="showEditor"
-      :class="showPreview && !isMobile ? 'sm:w-1/2' : 'w-full'"
-      class="editor-pane flex flex-col border-r editor-border"
+      :class="showPreview && !isMobile ? 'sm:w-1/2' : 'min-h-0 w-full flex-1'"
+      class="editor-pane editor-border relative flex min-w-0 flex-col border-r"
       data-testid="editor-pane"
     >
       <div ref="editorContainer" class="h-full min-h-0 flex-1" />
+      <slot v-if="!showPreview" />
     </div>
 
     <div
@@ -17,10 +18,11 @@
 
     <div
       v-show="showPreview"
-      :class="showEditor && !isMobile ? 'sm:w-1/2' : 'w-full'"
-      class="preview-pane relative flex flex-col overflow-hidden"
+      :class="showEditor && !isMobile ? 'sm:w-1/2' : 'min-h-0 w-full flex-1'"
+      class="preview-pane relative flex min-w-0 flex-col overflow-hidden"
       data-testid="preview-pane"
     >
+      <slot v-if="showPreview" />
       <button
         class="editor-help-btn"
         title="Quick Reference (shortcuts, syntax, examples)"

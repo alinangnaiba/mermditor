@@ -1,7 +1,11 @@
 <template>
   <aside
-    v-if="!isMobile"
+    id="workspace-pane"
     ref="workspacePaneRef"
+    v-dialog-focus="drawer"
+    :role="drawer ? 'dialog' : undefined"
+    :aria-modal="drawer || undefined"
+    aria-label="Workspace"
     class="workspace-pane"
     :style="{ width: `${customWorkspaceWidth}px` }"
   >
@@ -12,7 +16,19 @@
       @dragover.prevent="handleRootDragOver"
       @drop.prevent="handleRootDrop"
     >
-      <span class="workspace-pane-title">Workspace</span>
+      <span v-if="drawer" class="workspace-pane-title">Workspace</span>
+      <button
+        v-else
+        id="workspace-collapse"
+        aria-expanded="true"
+        class="workspace-pane-title collapse-workspace"
+        title="Collapse workspace"
+        aria-label="Collapse workspace"
+        @click="emit('close')"
+      >
+        <PhCaretDoubleLeft :size="15" weight="bold" />
+        Workspace
+      </button>
       <div class="workspace-pane-actions">
         <button
           class="workspace-pane-action-btn"
@@ -51,20 +67,27 @@
             <line x1="9" y1="14" x2="15" y2="14" />
           </svg>
         </button>
+        <button v-if="drawer" class="tool" aria-label="Close files" @click="emit('close')">
+          <PhX :size="18" />
+        </button>
       </div>
     </div>
 
     <div class="sidebar-tabs">
-      <button 
-        class="sidebar-tab" 
+      <button
+        class="sidebar-tab"
         :class="{ active: activeTab === 'explorer' }"
         @click="activeTab = 'explorer'"
-      >Files</button>
-      <button 
-        class="sidebar-tab" 
+      >
+        Files
+      </button>
+      <button
+        class="sidebar-tab"
         :class="{ active: activeTab === 'outline' }"
         @click="activeTab = 'outline'"
-      >Outline</button>
+      >
+        Outline
+      </button>
     </div>
 
     <template v-if="activeTab === 'explorer'">
@@ -80,197 +103,201 @@
         <div class="workspace-search-meta">Search is limited to this workspace.</div>
       </div>
 
-    <div
-      class="workspace-scroll"
-      @contextmenu.prevent.self="openRootContextMenu"
-      @dragover.prevent.self="handleRootDragOver"
-      @drop.prevent.self="handleRootDrop"
-    >
-      <template v-if="searchQuery.trim()">
-        <div class="workspace-section-title">Search Results</div>
+      <div
+        class="workspace-scroll"
+        @contextmenu.prevent.self="openRootContextMenu"
+        @dragover.prevent.self="handleRootDragOver"
+        @drop.prevent.self="handleRootDrop"
+      >
+        <template v-if="searchQuery.trim()">
+          <div class="workspace-section-title">Search Results</div>
 
-        <div v-if="workspaceSearchResults.files.length > 0" class="workspace-result-group">
-          <div class="workspace-result-heading">Files</div>
-          <button
-            v-for="file in workspaceSearchResults.files"
-            :key="`file-result-${file.id}`"
-            class="workspace-result-item"
-            @click="openFile(file.id)"
-          >
-            <span class="workspace-item-icon">
-              <svg viewBox="0 0 24 24">
-                <path d="M7 3.5h7l4 4v13H7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z" />
-                <path d="M14 3.5v4h4" />
-              </svg>
-            </span>
-            <span class="workspace-result-text">{{ file.name }}</span>
-          </button>
-        </div>
-
-        <div v-if="workspaceSearchResults.headings.length > 0" class="workspace-result-group">
-          <div class="workspace-result-heading">Headings</div>
-          <button
-            v-for="heading in workspaceSearchResults.headings"
-            :key="`heading-result-${heading.fileId}-${heading.line}`"
-            class="workspace-result-item heading-result"
-            @click="openFile(heading.fileId, heading.line)"
-          >
-            <span class="workspace-heading-badge">#</span>
-            <span class="workspace-result-body">
-              <span class="workspace-result-text">{{ heading.heading }}</span>
-              <span class="workspace-result-meta">{{ heading.fileName }}</span>
-            </span>
-          </button>
-        </div>
-
-        <div
-          v-if="workspaceSearchResults.files.length === 0 && workspaceSearchResults.headings.length === 0"
-          class="workspace-empty-state"
-        >
-          No files or headings match "{{ searchQuery }}".
-        </div>
-      </template>
-
-      <template v-else>
-        <div class="workspace-section-title">Explorer</div>
-
-        <template v-for="row in displayTreeRows" :key="row.item.id">
-          <div
-            v-if="inlineEdit.itemId === row.item.id"
-            ref="inlineEditRowRef"
-            class="workspace-tree-row"
-            :class="{ folder: row.item.type === 'folder' }"
-            :style="{ paddingLeft: `${12 + row.depth * 18}px` }"
-          >
-            <span class="workspace-tree-caret">
-              {{ row.item.type === 'folder' ? '▸' : '' }}
-            </span>
-            <span class="workspace-item-icon">
-              <svg v-if="row.item.type === 'folder'" viewBox="0 0 24 24">
-                <path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H10l2 2h7.5A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z" />
-              </svg>
-              <svg v-else viewBox="0 0 24 24">
-                <path d="M7 3.5h7l4 4v13H7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z" />
-                <path d="M14 3.5v4h4" />
-              </svg>
-            </span>
-            <input
-              ref="inlineInputRef"
-              :value="inlineEdit.value"
-              class="workspace-inline-input"
-              @input="onInlineInput"
-              @keydown.enter.prevent="commitInlineEdit"
-              @keydown.escape.prevent="cancelInlineEdit"
-              @blur="handleInlineBlur"
-              @click.stop
-              @mousedown.stop
-              @dblclick.stop
-            />
+          <div v-if="workspaceSearchResults.files.length > 0" class="workspace-result-group">
+            <div class="workspace-result-heading">Files</div>
+            <button
+              v-for="file in workspaceSearchResults.files"
+              :key="`file-result-${file.id}`"
+              class="workspace-result-item"
+              @click="openFile(file.id)"
+            >
+              <span class="workspace-item-icon">
+                <svg viewBox="0 0 24 24">
+                  <path d="M7 3.5h7l4 4v13H7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z" />
+                  <path d="M14 3.5v4h4" />
+                </svg>
+              </span>
+              <span class="workspace-result-text">{{ file.name }}</span>
+            </button>
           </div>
 
-          <button
-            v-else
-            class="workspace-tree-row"
-            :class="{
-              folder: row.item.type === 'folder',
-              active: row.item.type === 'file' && row.item.id === workspace.activeFileId,
-              selected: contextMenu.visible && contextMenu.targetId === row.item.id,
-              'drop-target': row.item.type === 'folder' && dragState.targetFolderId === row.item.id,
-              dragging: dragState.draggedItemId === row.item.id,
-            }"
-            :style="{ paddingLeft: `${12 + row.depth * 18}px` }"
-            draggable="true"
-            @click="handleWorkspaceRowClick(row.item)"
-            @dblclick.stop="startInlineRename(row.item)"
-            @contextmenu.prevent.stop="openItemContextMenu($event, row.item)"
-            @dragstart="handleDragStart($event, row.item)"
-            @dragover.prevent="handleItemDragOver($event, row.item)"
-            @drop.prevent="handleItemDrop($event, row.item)"
-            @dragend="handleDragEnd"
-          >
-            <span class="workspace-tree-caret">
-              {{
-                row.item.type === 'folder'
-                  ? expandedFolderIds.includes(row.item.id)
-                    ? '▾'
-                    : '▸'
-                  : ''
-              }}
-            </span>
-            <span class="workspace-item-icon">
-              <svg v-if="row.item.type === 'folder'" viewBox="0 0 24 24">
-                <path
-                  d="M3 7.5A1.5 1.5 0 0 1 4.5 6H10l2 2h7.5A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"
-                />
-              </svg>
-              <svg v-else viewBox="0 0 24 24">
-                <path d="M7 3.5h7l4 4v13H7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z" />
-                <path d="M14 3.5v4h4" />
-              </svg>
-            </span>
-            <span class="workspace-tree-name">{{ row.item.name }}</span>
-            <span
-              v-if="row.item.type === 'file' && openFileIds.includes(row.item.id)"
-              class="workspace-tree-badge"
+          <div v-if="workspaceSearchResults.headings.length > 0" class="workspace-result-group">
+            <div class="workspace-result-heading">Headings</div>
+            <button
+              v-for="heading in workspaceSearchResults.headings"
+              :key="`heading-result-${heading.fileId}-${heading.line}`"
+              class="workspace-result-item heading-result"
+              @click="openFile(heading.fileId, heading.line)"
             >
-              open
-            </span>
-          </button>
-        </template>
-      </template>
-    </div>
+              <span class="workspace-heading-badge">#</span>
+              <span class="workspace-result-body">
+                <span class="workspace-result-text">{{ heading.heading }}</span>
+                <span class="workspace-result-meta">{{ heading.fileName }}</span>
+              </span>
+            </button>
+          </div>
 
-    <div
-      v-if="contextMenu.visible"
-      class="workspace-context-menu"
-      :style="{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }"
-    >
-      <button
-        v-for="action in contextMenuActions"
-        :key="action.id"
-        class="workspace-context-item"
-        @click="runContextMenuAction(action.id)"
+          <div
+            v-if="
+              workspaceSearchResults.files.length === 0 &&
+              workspaceSearchResults.headings.length === 0
+            "
+            class="workspace-empty-state"
+          >
+            No files or headings match "{{ searchQuery }}".
+          </div>
+        </template>
+
+        <template v-else>
+          <div class="workspace-section-title">Explorer</div>
+
+          <template v-for="row in displayTreeRows" :key="row.item.id">
+            <div
+              v-if="inlineEdit.itemId === row.item.id"
+              ref="inlineEditRowRef"
+              class="workspace-tree-row"
+              :class="{ folder: row.item.type === 'folder' }"
+              :style="{ paddingLeft: `${12 + row.depth * 18}px` }"
+            >
+              <span class="workspace-tree-caret">
+                {{ row.item.type === 'folder' ? '▸' : '' }}
+              </span>
+              <span class="workspace-item-icon">
+                <svg v-if="row.item.type === 'folder'" viewBox="0 0 24 24">
+                  <path
+                    d="M3 7.5A1.5 1.5 0 0 1 4.5 6H10l2 2h7.5A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"
+                  />
+                </svg>
+                <svg v-else viewBox="0 0 24 24">
+                  <path d="M7 3.5h7l4 4v13H7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z" />
+                  <path d="M14 3.5v4h4" />
+                </svg>
+              </span>
+              <input
+                ref="inlineInputRef"
+                :value="inlineEdit.value"
+                class="workspace-inline-input"
+                @input="onInlineInput"
+                @keydown.enter.prevent="commitInlineEdit"
+                @keydown.escape.prevent="cancelInlineEdit"
+                @blur="handleInlineBlur"
+                @click.stop
+                @mousedown.stop
+                @dblclick.stop
+              />
+            </div>
+
+            <button
+              v-else
+              class="workspace-tree-row"
+              :class="{
+                folder: row.item.type === 'folder',
+                active: row.item.type === 'file' && row.item.id === workspace.activeFileId,
+                selected: contextMenu.visible && contextMenu.targetId === row.item.id,
+                'drop-target':
+                  row.item.type === 'folder' && dragState.targetFolderId === row.item.id,
+                dragging: dragState.draggedItemId === row.item.id,
+              }"
+              :style="{ paddingLeft: `${12 + row.depth * 18}px` }"
+              draggable="true"
+              @click="handleWorkspaceRowClick(row.item)"
+              @dblclick.stop="startInlineRename(row.item)"
+              @contextmenu.prevent.stop="openItemContextMenu($event, row.item)"
+              @dragstart="handleDragStart($event, row.item)"
+              @dragover.prevent="handleItemDragOver($event, row.item)"
+              @drop.prevent="handleItemDrop($event, row.item)"
+              @dragend="handleDragEnd"
+            >
+              <span class="workspace-tree-caret">
+                {{
+                  row.item.type === 'folder'
+                    ? expandedFolderIds.includes(row.item.id)
+                      ? '▾'
+                      : '▸'
+                    : ''
+                }}
+              </span>
+              <span class="workspace-item-icon">
+                <svg v-if="row.item.type === 'folder'" viewBox="0 0 24 24">
+                  <path
+                    d="M3 7.5A1.5 1.5 0 0 1 4.5 6H10l2 2h7.5A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"
+                  />
+                </svg>
+                <svg v-else viewBox="0 0 24 24">
+                  <path d="M7 3.5h7l4 4v13H7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z" />
+                  <path d="M14 3.5v4h4" />
+                </svg>
+              </span>
+              <span class="workspace-tree-name">{{ row.item.name }}</span>
+              <span
+                v-if="row.item.type === 'file' && openFileIds.includes(row.item.id)"
+                class="workspace-tree-badge"
+              >
+                open
+              </span>
+            </button>
+          </template>
+        </template>
+      </div>
+
+      <div
+        v-if="contextMenu.visible"
+        class="workspace-context-menu"
+        :style="{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }"
       >
-        <span class="workspace-item-icon">
-          <svg v-if="action.id === 'new-file'" viewBox="0 0 24 24">
-            <path d="M12 5v14" />
-            <path d="M5 12h14" />
-          </svg>
-          <svg v-else-if="action.id === 'new-folder'" viewBox="0 0 24 24">
-            <path d="M4 8h6l2 2h8" />
-            <path d="M12 5v14" />
-            <path d="M5 12h14" />
-          </svg>
-          <svg v-else-if="action.id === 'rename'" viewBox="0 0 24 24">
-            <path d="M12 20h9" />
-            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-          </svg>
-          <svg v-else-if="action.id === 'move'" viewBox="0 0 24 24">
-            <path d="M5 12h14" />
-            <path d="m12 5 7 7-7 7" />
-          </svg>
-          <svg v-else-if="action.id === 'duplicate'" viewBox="0 0 24 24">
-            <rect x="9" y="9" width="11" height="11" rx="2" />
-            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-          </svg>
-          <svg v-else viewBox="0 0 24 24">
-            <path d="M3 6h18" />
-            <path d="M8 6V4h8v2" />
-            <path d="M19 6l-1 14H6L5 6" />
-            <path d="M10 10v6" />
-            <path d="M14 10v6" />
-          </svg>
-        </span>
-        <span>{{ action.label }}</span>
-      </button>
-    </div>
+        <button
+          v-for="action in contextMenuActions"
+          :key="action.id"
+          class="workspace-context-item"
+          @click="runContextMenuAction(action.id)"
+        >
+          <span class="workspace-item-icon">
+            <svg v-if="action.id === 'new-file'" viewBox="0 0 24 24">
+              <path d="M12 5v14" />
+              <path d="M5 12h14" />
+            </svg>
+            <svg v-else-if="action.id === 'new-folder'" viewBox="0 0 24 24">
+              <path d="M4 8h6l2 2h8" />
+              <path d="M12 5v14" />
+              <path d="M5 12h14" />
+            </svg>
+            <svg v-else-if="action.id === 'rename'" viewBox="0 0 24 24">
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+            </svg>
+            <svg v-else-if="action.id === 'move'" viewBox="0 0 24 24">
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" />
+            </svg>
+            <svg v-else-if="action.id === 'duplicate'" viewBox="0 0 24 24">
+              <rect x="9" y="9" width="11" height="11" rx="2" />
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </svg>
+            <svg v-else viewBox="0 0 24 24">
+              <path d="M3 6h18" />
+              <path d="M8 6V4h8v2" />
+              <path d="M19 6l-1 14H6L5 6" />
+              <path d="M10 10v6" />
+              <path d="M14 10v6" />
+            </svg>
+          </span>
+          <span>{{ action.label }}</span>
+        </button>
+      </div>
     </template>
 
     <template v-else-if="activeTab === 'outline'">
       <div class="workspace-scroll outline-scroll">
-        <div v-if="!activeHeadings?.length" class="workspace-empty-state">
-          No headings found.
-        </div>
+        <div v-if="!activeHeadings?.length" class="workspace-empty-state">No headings found.</div>
         <button
           v-for="(heading, index) in activeHeadings"
           v-else
@@ -282,7 +309,10 @@
           @keydown.down.prevent="navigateOutline(index, 1)"
           @keydown.up.prevent="navigateOutline(index, -1)"
         >
-          <span class="workspace-heading-badge" style="margin-right: 6px; width: auto; min-width: 14px;">
+          <span
+            class="workspace-heading-badge"
+            style="margin-right: 6px; width: auto; min-width: 14px"
+          >
             {{ '#'.repeat(heading.level) }}
           </span>
           <span class="workspace-tree-name">{{ heading.heading }}</span>
@@ -293,6 +323,8 @@
 </template>
 
 <script setup lang="ts">
+  import { vDialogFocus } from '../utils/dialogFocus'
+  import { PhCaretDoubleLeft, PhX } from '@phosphor-icons/vue'
   import { nextTick, onUnmounted, ref, watch } from 'vue'
   import type {
     ContextMenuActionId,
@@ -308,7 +340,7 @@
   } from '../utils/workspace'
 
   interface Props {
-    isMobile: boolean
+    drawer: boolean
     customWorkspaceWidth: number
     workspace: WorkspaceData
     searchQuery: string
@@ -326,6 +358,7 @@
 
   const props = defineProps<Props>()
   const emit = defineEmits<{
+    close: []
     'update:search-query': [value: string]
     'update:inline-edit-value': [value: string]
     'start-inline-new-item': [payload: { type: 'new-file' | 'new-folder'; parentFolderId: string }]
@@ -333,7 +366,12 @@
     'workspace-row-click': [item: WorkspaceItem]
     'start-inline-rename': [item: WorkspaceItem]
     'open-context-menu': [
-      payload: { targetType: 'root' | 'folder' | 'file' | null; targetId: string; x: number; y: number }
+      payload: {
+        targetType: 'root' | 'folder' | 'file' | null
+        targetId: string
+        x: number
+        y: number
+      },
     ]
     'root-drag-over': [event: DragEvent]
     'root-drop': []
@@ -354,12 +392,15 @@
   const activeTab = ref<'explorer' | 'outline'>('explorer')
   const activeOutlineIndex = ref<number | null>(null)
 
-  watch(() => props.activeFileId, () => {
-    activeOutlineIndex.value = null
-  })
+  watch(
+    () => props.activeFileId,
+    () => {
+      activeOutlineIndex.value = null
+    }
+  )
 
   const getTemplateRefElement = <T extends Element>(value: TemplateRefValue<T>): T | null => {
-    return Array.isArray(value) ? value[0] ?? null : value
+    return Array.isArray(value) ? (value[0] ?? null) : value
   }
 
   const isInlineEditTarget = (target: EventTarget | null): boolean => {
@@ -436,7 +477,10 @@
     detachInlineEditGuards()
   })
 
-  const resolveContextMenuPosition = (event: MouseEvent, targetType: 'root' | 'folder' | 'file') => {
+  const resolveContextMenuPosition = (
+    event: MouseEvent,
+    targetType: 'root' | 'folder' | 'file'
+  ) => {
     const pane = workspacePaneRef.value
     if (!pane) {
       return null
@@ -525,13 +569,13 @@
 
   const navigateOutline = (currentIndex: number, direction: 1 | -1): void => {
     if (!props.activeHeadings?.length) return
-    
+
     let newIndex = currentIndex + direction
     if (newIndex < 0) newIndex = 0
     if (newIndex >= props.activeHeadings.length) newIndex = props.activeHeadings.length - 1
-    
+
     handleOutlineClick(newIndex)
-    
+
     nextTick(() => {
       const buttons = workspacePaneRef.value
         ? Array.from(workspacePaneRef.value.querySelectorAll<HTMLButtonElement>('.outline-item'))
@@ -577,41 +621,43 @@
 </script>
 
 <style scoped>
-.sidebar-tabs {
-  display: flex;
-  height: 30px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  padding: 0 8px;
-}
+  .sidebar-tabs {
+    display: flex;
+    height: 30px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 8px;
+  }
 
-.sidebar-tab {
-  flex: 1;
-  border: none;
-  background: transparent;
-  color: var(--muted);
-  font-size: 0.76rem;
-  font-weight: 600;
-  cursor: pointer;
-  border-bottom: 2px solid transparent;
-  transition: color 0.15s, border-color 0.15s;
-}
+  .sidebar-tab {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition:
+      color 0.15s,
+      border-color 0.15s;
+  }
 
-.sidebar-tab:hover {
-  color: var(--text);
-}
+  .sidebar-tab:hover {
+    color: var(--text);
+  }
 
-.sidebar-tab.active {
-  color: var(--text);
-  border-bottom-color: var(--accent);
-}
+  .sidebar-tab.active {
+    color: var(--text);
+    border-bottom-color: var(--accent);
+  }
 
-.outline-scroll {
-  padding-top: 8px;
-}
+  .outline-scroll {
+    padding-top: 8px;
+  }
 
-.outline-item {
-  min-height: 24px;
-  margin-bottom: 1px;
-}
+  .outline-item {
+    min-height: 24px;
+    margin-bottom: 1px;
+  }
 </style>

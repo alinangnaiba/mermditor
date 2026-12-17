@@ -113,7 +113,7 @@ export const createMarkdownItInstance = async (): Promise<MarkdownIt> => {
     safeUsePlugin(markModule, {}, 'mark')
     safeUsePlugin(subModule, {}, 'sub')
     safeUsePlugin(supModule, {}, 'sup')
-    safeUsePlugin(taskListsModule, { enabled: true, label: true, labelAfter: true }, 'task-lists')
+    safeUsePlugin(taskListsModule, { enabled: true, label: true, labelAfter: false }, 'task-lists')
     safeUsePlugin(deflistModule, {}, 'deflist')
   } catch (error) {
     console.warn('Some markdown-it plugins failed to load:', error)
@@ -128,7 +128,7 @@ export const createMarkdownItInstance = async (): Promise<MarkdownIt> => {
     const isTaskList = token.attrGet('class')?.includes('task-list-item')
 
     if (isTaskList) {
-      return '<li class="md-task-list-item">'
+      return `<li class="md-task-list-item" data-task-line="${token.map?.[0] ?? -1}">`
     }
 
     return renderer.renderToken(tokens, idx, options)

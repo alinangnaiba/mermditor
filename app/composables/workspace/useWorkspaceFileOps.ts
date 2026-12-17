@@ -79,7 +79,7 @@ export const useWorkspaceFileOps = ({
     }
 
     const nextActiveFile = findWorkspaceFile(workspace.value.root, nextActiveFileId)
-    if (nextActiveFile && nextActiveFile.content !== content.value) {
+    if (nextActiveFile) {
       replaceEditorContent(nextActiveFile.content)
     }
   }
@@ -113,12 +113,16 @@ export const useWorkspaceFileOps = ({
       }
 
       expandedFolderIds.value = collectExpandedFolders(workspace.value.root)
-      replaceEditorContent(findWorkspaceFile(workspace.value.root, workspace.value.activeFileId)?.content ?? '')
+      replaceEditorContent(
+        findWorkspaceFile(workspace.value.root, workspace.value.activeFileId)?.content ?? ''
+      )
     } catch (error) {
       logError('workspace.hydrate', error)
       workspace.value = createDefaultWorkspace()
       expandedFolderIds.value = collectExpandedFolders(workspace.value.root)
-      replaceEditorContent(findWorkspaceFile(workspace.value.root, workspace.value.activeFileId)?.content ?? '')
+      replaceEditorContent(
+        findWorkspaceFile(workspace.value.root, workspace.value.activeFileId)?.content ?? ''
+      )
     }
   }
 
@@ -176,9 +180,7 @@ export const useWorkspaceFileOps = ({
     if (!folder || folder.type !== 'folder') return null
 
     const normalizedName = normalizeFileName(fileName)
-    const nextName = ensureUniqueName
-      ? buildUniqueItemName(folder, normalizedName)
-      : normalizedName
+    const nextName = ensureUniqueName ? buildUniqueItemName(folder, normalizedName) : normalizedName
 
     const file = createWorkspaceFile(nextName, initialContent)
     folder.children.push(file)
@@ -205,9 +207,7 @@ export const useWorkspaceFileOps = ({
     if (!folder || folder.type !== 'folder') return null
 
     const normalizedName = normalizeFolderName(folderName)
-    const nextName = ensureUniqueName
-      ? buildUniqueItemName(folder, normalizedName)
-      : normalizedName
+    const nextName = ensureUniqueName ? buildUniqueItemName(folder, normalizedName) : normalizedName
 
     const newFolder = createWorkspaceFolder(nextName)
     folder.children.push(newFolder)
@@ -290,11 +290,16 @@ export const useWorkspaceFileOps = ({
       return false
     }
 
-    target.parentFolder.children = target.parentFolder.children.filter((child) => child.id !== itemId)
+    target.parentFolder.children = target.parentFolder.children.filter(
+      (child) => child.id !== itemId
+    )
     target.item.name = buildUniqueItemName(destination, target.item.name, target.item.id)
     destination.children.push(target.item)
 
-    if (!expandedFolderIds.value.includes(destination.id) && destination.id !== workspace.value.root.id) {
+    if (
+      !expandedFolderIds.value.includes(destination.id) &&
+      destination.id !== workspace.value.root.id
+    ) {
       expandedFolderIds.value = [...expandedFolderIds.value, destination.id]
     }
 
@@ -426,7 +431,9 @@ export const useWorkspaceFileOps = ({
         ? new Set([target.item.id, ...collectExpandedFolders(target.item)])
         : new Set<string>()
 
-    target.parentFolder.children = target.parentFolder.children.filter((child) => child.id !== targetId)
+    target.parentFolder.children = target.parentFolder.children.filter(
+      (child) => child.id !== targetId
+    )
     workspace.value.openFileIds = workspace.value.openFileIds.filter(
       (fileId) => !removedFileIds.has(fileId)
     )

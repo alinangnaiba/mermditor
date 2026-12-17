@@ -4,6 +4,7 @@ import { logError } from '../../utils/logging'
 import { usePdfExport } from './usePdfExport'
 
 export interface EditorActions {
+  insertLink: () => void
   insertFormat: (before: string, after: string) => void
   insertHeading: (level: number) => void
   insertList: (marker: string) => void
@@ -31,15 +32,14 @@ interface ImportedMarkdownFile {
 interface EditorActionOptions {
   getFilename?: () => string
   onImportMarkdownFile?: (file: ImportedMarkdownFile) => void
-  onSaveContent?: () => void
+  onSaveContent: () => void
+  onDownload: () => void
 }
 
 export const useEditorActions = (
   editorView: Ref<EditorView | null>,
   content: Ref<string>,
-  autosave: Ref<boolean>,
-  lastSaved: Ref<string>,
-  options: EditorActionOptions = {}
+  options: EditorActionOptions
 ): EditorActions => {
   const { exportToPdf } = usePdfExport()
 
@@ -58,6 +58,19 @@ export const useEditorActions = (
     })
 
     editorView.value.focus()
+  }
+
+  const insertLink = (): void => {
+    const view = editorView.value
+    if (!view) return
+    const { from, to } = view.state.selection.main
+    const label = view.state.sliceDoc(from, to) || 'link text'
+    const anchor = from + label.length + 3
+    view.dispatch({
+      changes: { from, to, insert: `[${label}](url)` },
+      selection: { anchor, head: anchor + 3 },
+    })
+    view.focus()
   }
 
   const insertHeading = (level: number): void => {
@@ -257,48 +270,18 @@ export const useEditorActions = (
     input.click()
   }
 
-  const exportMarkdownFile = (): void => {
-    const markdown = content.value
-    const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
+  const download = (filename: string): void => {
+    const blob = new Blob([content.value], { type: 'text/markdown;charset=utf-8' })
     const url = URL.createObjectURL(blob)
-
     const link = document.createElement('a')
     link.href = url
-    link.download = options.getFilename?.() ?? `document-${new Date().toISOString().split('T')[0]}.md`
+    link.download = filename
     link.click()
-
     URL.revokeObjectURL(url)
+    options.onDownload()
   }
-
-  const saveAsMarkdownFile = (filename: string): void => {
-    const markdown = content.value
-    const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `${filename}.md`
-    link.click()
-
-    URL.revokeObjectURL(url)
-  }
-
-  const saveContent = (): void => {
-    if (options.onSaveContent) {
-      options.onSaveContent()
-      return
-    }
-
-    try {
-      if (autosave.value) {
-        localStorage.setItem('mermditor-content', content.value)
-        localStorage.setItem('mermditor-autosave', autosave.value.toString())
-        lastSaved.value = new Date().toLocaleTimeString()
-      }
-    } catch (error) {
-      logError('editor.saveContent', error)
-    }
-  }
+  const exportMarkdownFile = () => download(options.getFilename?.() ?? 'untitled.md')
+  const saveAsMarkdownFile = (filename: string) => download(filename.replace(/\.md$/i, '') + '.md')
 
   const exportPdf = (): void => {
     exportToPdf(content.value)
@@ -306,6 +289,7 @@ export const useEditorActions = (
 
   return {
     insertFormat,
+    insertLink,
     insertHeading,
     insertList,
     insertCodeBlock,
@@ -321,6 +305,6 @@ export const useEditorActions = (
     exportMarkdownFile,
     exportPdf,
     saveAsMarkdownFile,
-    saveContent,
+    saveContent: options.onSaveContent,
   }
 }

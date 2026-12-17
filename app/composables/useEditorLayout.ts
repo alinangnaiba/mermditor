@@ -3,9 +3,10 @@ import { logError } from '../../utils/logging'
 
 const EDITOR_WIDTH_STORAGE_KEY = 'mermditor-editor-width'
 const PREVIEW_WIDTH_STORAGE_KEY = 'mermditor-preview-width'
+const WORKSPACE_HIDDEN_STORAGE_KEY = 'mermditor-workspace-hidden'
 const WORKSPACE_WIDTH_STORAGE_KEY = 'mermditor-workspace-width'
 
-const MOBILE_BREAKPOINT = 640
+const MOBILE_BREAKPOINT = 960
 const DEFAULT_WORKSPACE_WIDTH = 258
 const WORKSPACE_WIDTH_MIN = 160
 const WORKSPACE_WIDTH_MAX = 480
@@ -48,6 +49,7 @@ export const useEditorLayout = () => {
   const showPreview = ref(true)
   const customEditorWidth = ref<number | null>(null)
   const customPreviewWidth = ref<number | null>(null)
+  const sidebarHidden = ref(false)
   const customWorkspaceWidth = ref(DEFAULT_WORKSPACE_WIDTH)
   let cleanupPaneResize: (() => void) | null = null
   let cleanupWorkspaceResize: (() => void) | null = null
@@ -55,7 +57,10 @@ export const useEditorLayout = () => {
   const checkMobile = (): void => {
     if (!import.meta.client) return
 
-    isMobile.value = window.innerWidth < MOBILE_BREAKPOINT
+    const compact = window.innerWidth < MOBILE_BREAKPOINT
+    if (compact === isMobile.value) return
+    isMobile.value = compact
+    setMode(compact ? 'write' : 'split')
   }
 
   const applyPaneWidths = (): void => {
@@ -113,40 +118,39 @@ export const useEditorLayout = () => {
     }
   }
 
-  const loadWorkspaceWidth = (): void => {
+  const toggleDesktopSidebar = (): void => {
+    sidebarHidden.value = !sidebarHidden.value
     try {
+      localStorage.setItem(WORKSPACE_HIDDEN_STORAGE_KEY, String(sidebarHidden.value))
+    } catch (error) {
+      logError('layout.toggleDesktopSidebar', error)
+    }
+  }
+
+  const loadWorkspaceLayout = (): void => {
+    try {
+      sidebarHidden.value = localStorage.getItem(WORKSPACE_HIDDEN_STORAGE_KEY) === 'true'
       const savedWorkspaceWidth = localStorage.getItem(WORKSPACE_WIDTH_STORAGE_KEY)
       const storedWidth = parseFiniteNumber(savedWorkspaceWidth)
 
       if (storedWidth !== null) {
-        customWorkspaceWidth.value = clamp(
-          storedWidth,
-          WORKSPACE_WIDTH_MIN,
-          WORKSPACE_WIDTH_MAX
-        )
+        customWorkspaceWidth.value = clamp(storedWidth, WORKSPACE_WIDTH_MIN, WORKSPACE_WIDTH_MAX)
       }
     } catch (error) {
-      logError('layout.loadWorkspaceWidth', error)
+      logError('layout.loadWorkspaceLayout', error)
     }
   }
 
-  const togglePreview = (): void => {
-    showPreview.value = !showPreview.value
-    if (!showPreview.value && !showEditor.value) {
-      showEditor.value = true
-    }
-
-    nextTick(() => applyPaneWidths())
+  const setMode = (mode: 'write' | 'split' | 'preview'): void => {
+    showEditor.value = mode !== 'preview'
+    showPreview.value = mode === 'preview' || (mode === 'split' && !isMobile.value)
+    nextTick(applyPaneWidths)
   }
 
-  const toggleEditor = (): void => {
-    showEditor.value = !showEditor.value
-    if (!showEditor.value && !showPreview.value) {
-      showPreview.value = true
-    }
-
-    nextTick(() => applyPaneWidths())
-  }
+  const togglePreview = () =>
+    setMode(showPreview.value ? 'write' : isMobile.value ? 'preview' : 'split')
+  const toggleEditor = () =>
+    setMode(showEditor.value ? 'preview' : isMobile.value ? 'write' : 'split')
 
   const startResize = (event: MouseEvent): void => {
     event.preventDefault()
@@ -166,7 +170,10 @@ export const useEditorLayout = () => {
       const newEditorWidth = startEditorWidth + deltaX
       const newEditorPercent = (newEditorWidth / containerWidth) * 100
 
-      if (newEditorPercent >= PANE_WIDTH_MIN_PERCENT && newEditorPercent <= PANE_WIDTH_MAX_PERCENT) {
+      if (
+        newEditorPercent >= PANE_WIDTH_MIN_PERCENT &&
+        newEditorPercent <= PANE_WIDTH_MAX_PERCENT
+      ) {
         editorPane.style.width = `${newEditorPercent}%`
         previewPane.style.width = `${100 - newEditorPercent}%`
       }
@@ -189,34 +196,43 @@ export const useEditorLayout = () => {
     }
   }
 
-  const startWorkspaceResize = (event: MouseEvent): void => {
-    event.preventDefault()
+  const saveWorkspaceWidth = (): void => {
+    try {
+      localStorage.setItem(WORKSPACE_WIDTH_STORAGE_KEY, String(customWorkspaceWidth.value))
+    } catch (error) {
+      logError('layout.saveWorkspaceWidth', error)
+    }
+  }
+
+  const resizeWorkspace = (width: number): void => {
+    customWorkspaceWidth.value = clamp(width, WORKSPACE_WIDTH_MIN, WORKSPACE_WIDTH_MAX)
+    saveWorkspaceWidth()
+  }
+
+  const startWorkspaceResize = (event: PointerEvent): void => {
+    if (!event.isPrimary || event.button !== 0) return
     cleanupWorkspaceResize?.()
-
-    const startX = event.clientX
+    const handle = event.currentTarget as HTMLElement
     const startWidth = customWorkspaceWidth.value
+    handle.setPointerCapture(event.pointerId)
 
-    const handleMouseMove = (nextEvent: MouseEvent): void => {
-      customWorkspaceWidth.value = Math.min(
-        Math.max(startWidth + (nextEvent.clientX - startX), WORKSPACE_WIDTH_MIN),
+    const move = (next: PointerEvent) => {
+      if (next.pointerId !== event.pointerId) return
+      customWorkspaceWidth.value = clamp(
+        startWidth + next.clientX - event.clientX,
+        WORKSPACE_WIDTH_MIN,
         WORKSPACE_WIDTH_MAX
       )
     }
-
-    const handleMouseUp = (): void => {
+    const finish = () => {
       cleanupWorkspaceResize?.()
-      try {
-        localStorage.setItem(WORKSPACE_WIDTH_STORAGE_KEY, customWorkspaceWidth.value.toString())
-      } catch (error) {
-        logError('layout.saveWorkspaceWidth', error)
-      }
+      saveWorkspaceWidth()
     }
-
-    document.addEventListener('mousemove', handleMouseMove)
-    document.addEventListener('mouseup', handleMouseUp)
+    handle.addEventListener('pointermove', move)
+    handle.addEventListener('lostpointercapture', finish)
     cleanupWorkspaceResize = () => {
-      document.removeEventListener('mousemove', handleMouseMove)
-      document.removeEventListener('mouseup', handleMouseUp)
+      handle.removeEventListener('pointermove', move)
+      handle.removeEventListener('lostpointercapture', finish)
       cleanupWorkspaceResize = null
     }
   }
@@ -226,6 +242,7 @@ export const useEditorLayout = () => {
       localStorage.removeItem(EDITOR_WIDTH_STORAGE_KEY)
       localStorage.removeItem(PREVIEW_WIDTH_STORAGE_KEY)
       localStorage.removeItem(WORKSPACE_WIDTH_STORAGE_KEY)
+      localStorage.removeItem(WORKSPACE_HIDDEN_STORAGE_KEY)
     } catch {
       /* ignore storage errors */
     }
@@ -233,9 +250,10 @@ export const useEditorLayout = () => {
 
   const resetLayoutState = (): void => {
     showEditor.value = true
-    showPreview.value = true
+    showPreview.value = !isMobile.value
     customEditorWidth.value = null
     customPreviewWidth.value = null
+    sidebarHidden.value = false
     customWorkspaceWidth.value = DEFAULT_WORKSPACE_WIDTH
     nextTick(() => applyPaneWidths())
   }
@@ -255,7 +273,13 @@ export const useEditorLayout = () => {
     checkMobile,
     applyPaneWidths,
     loadPaneWidths,
-    loadWorkspaceWidth,
+    loadWorkspaceLayout,
+    sidebarHidden,
+    toggleDesktopSidebar,
+    resizeWorkspace,
+    workspaceMinWidth: WORKSPACE_WIDTH_MIN,
+    workspaceMaxWidth: WORKSPACE_WIDTH_MAX,
+    setMode,
     togglePreview,
     toggleEditor,
     startResize,

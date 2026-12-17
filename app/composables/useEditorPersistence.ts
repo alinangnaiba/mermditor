@@ -8,7 +8,7 @@ export const WORKSPACE_BACKUP_PREFIX = 'mermditor-workspace-corrupt-'
 export const LEGACY_CONTENT_STORAGE_KEY = 'mermditor-content'
 export const AUTOSAVE_STORAGE_KEY = 'mermditor-autosave'
 export const RECENT_EMOJIS_STORAGE_KEY = 'mermditor-recent-emojis'
-export const AUTOSAVE_INTERVAL_MS = 10_000
+export const AUTOSAVE_INTERVAL_MS = 750
 
 export interface WorkspaceRecovery {
   status: 'salvaged' | 'unrecoverable'
@@ -24,6 +24,8 @@ interface WorkspaceSnapshot {
 
 export const useEditorPersistence = () => {
   const autosave = ref(false)
+  const dirtyFiles = ref(new Set<string>())
+  const saveError = ref(false)
   const lastSaved = ref('')
   const pendingAutosaveValue = ref<boolean | null>(null)
   const confirmAutosaveOn = ref(false)
@@ -89,9 +91,9 @@ export const useEditorPersistence = () => {
   }
 
   const loadWorkspaceSnapshot = (): WorkspaceSnapshot => {
-    const legacyContent = localStorage.getItem(LEGACY_CONTENT_STORAGE_KEY) ?? ''
-
+    let legacyContent = ''
     try {
+      legacyContent = localStorage.getItem(LEGACY_CONTENT_STORAGE_KEY) ?? ''
       const savedWorkspace = localStorage.getItem(WORKSPACE_STORAGE_KEY)
       if (!savedWorkspace) {
         return {
@@ -158,8 +160,13 @@ export const useEditorPersistence = () => {
       localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(workspace))
       localStorage.setItem(LEGACY_CONTENT_STORAGE_KEY, content)
       localStorage.setItem(AUTOSAVE_STORAGE_KEY, autosave.value.toString())
+      dirtyFiles.value.clear()
+      saveError.value = false
+      cleanup()
       lastSaved.value = new Date().toLocaleTimeString()
     } catch (error) {
+      saveError.value = true
+      lastSaved.value = ''
       logError('persistence.persistWorkspace', error, {
         activeFileId: workspace.activeFileId,
       })
@@ -175,11 +182,10 @@ export const useEditorPersistence = () => {
   const scheduleAutosave = (onSave: () => void): void => {
     if (!autosave.value) return
 
-    if (saveTimeout) {
-      clearTimeout(saveTimeout)
-    }
-
+    // Bound the delay even while the user types continuously.
+    if (saveTimeout) return
     saveTimeout = setTimeout(() => {
+      saveTimeout = null
       onSave()
     }, AUTOSAVE_INTERVAL_MS)
   }
@@ -226,6 +232,9 @@ export const useEditorPersistence = () => {
   }
 
   const confirmDisableAutosave = (): void => {
+    cleanup()
+    lastSaved.value = ''
+    saveError.value = false
     autosave.value = false
     confirmAutosaveOff.value = false
     pendingAutosaveValue.value = null
@@ -244,6 +253,10 @@ export const useEditorPersistence = () => {
   }
 
   const confirmClearDataNow = (resetState: () => void): void => {
+    cleanup()
+    dirtyFiles.value.clear()
+    saveError.value = false
+    lastSaved.value = ''
     clearWorkspaceStorage()
     autosave.value = false
     resetState()
@@ -253,11 +266,14 @@ export const useEditorPersistence = () => {
   const cleanup = (): void => {
     if (saveTimeout) {
       clearTimeout(saveTimeout)
+      saveTimeout = null
     }
   }
 
   return {
     autosave,
+    dirtyFiles,
+    saveError,
     lastSaved,
     pendingAutosaveValue,
     confirmAutosaveOn,

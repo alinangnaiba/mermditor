@@ -1,330 +1,413 @@
 <template>
   <div class="tb-bar">
-    <!-- File group -->
-    <div class="tb-group">
-      <button class="editor-toolbar-btn" title="Open file (Ctrl+O)" @click="actions.importMarkdownFile()">
-        <svg viewBox="0 0 24 24"><path d="M5 4h4l3 3h7a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/></svg>
+    <div v-if="showEditor" class="tools">
+      <button class="tool wide" title="Open file (Ctrl+O)" @click="actions.importMarkdownFile">
+        <PhFolderOpen :size="18" />
       </button>
-      <button class="editor-toolbar-btn" title="Save As... (Ctrl+Shift+S)" @click="showFilenameModal = true">
-        <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      <button class="tool wide" title="Save (Ctrl+S)" @click="actions.saveContent">
+        <PhFloppyDisk :size="18" />
       </button>
-      <button class="editor-toolbar-btn" title="Export Markdown" @click="actions.exportMarkdownFile()">
-        <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <span class="divider wide" />
+      <HeadingPicker class="optional" :actions="actions" />
+      <button class="tool" title="Bold (Ctrl+B)" @click="actions.insertFormat('**', '**')">
+        <PhTextB :size="17" weight="bold" />
       </button>
-      <button class="editor-toolbar-btn" title="Export to PDF" @click="actions.exportPdf()">
-        <svg viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      <button class="tool" title="Italic (Ctrl+I)" @click="actions.insertFormat('*', '*')">
+        <PhTextItalic :size="17" />
       </button>
-    </div>
-
-    <div class="tb-sep" />
-
-    <!-- Format group -->
-    <div class="tb-group">
-      <button class="editor-toolbar-btn" title="Bold (Ctrl+B)" @click="actions.insertFormat('**', '**')">
-        <svg viewBox="0 0 24 24" stroke-width="2.25"><path d="M6 4h8a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"/><path d="M6 12h9a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"/></svg>
+      <button class="tool optional" title="Strikethrough" @click="actions.insertFormat('~~', '~~')">
+        <PhTextStrikethrough :size="17" />
       </button>
-      <button class="editor-toolbar-btn" title="Italic (Ctrl+I)" @click="actions.insertFormat('*', '*')">
-        <svg viewBox="0 0 24 24"><line x1="19" y1="4" x2="10" y2="4"/><line x1="14" y1="20" x2="5" y2="20"/><line x1="15" y1="4" x2="9" y2="20"/></svg>
+      <button class="tool" title="Link (Ctrl+K)" @click="actions.insertLink">
+        <PhLink :size="17" />
       </button>
-      <button class="editor-toolbar-btn" title="Strikethrough" @click="actions.insertFormat('~~', '~~')">
-        <svg viewBox="0 0 256 256"><line x1="40" y1="128" x2="216" y2="128" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="16"/><path d="M76.33,96a25.71,25.71,0,0,1-1.22-8c0-22.09,22-40,52.89-40,23,0,40.24,9.87,48,24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="16"/><path d="M72,168c0,22.09,25.07,40,56,40s56-17.91,56-40c0-23.77-21.62-33-45.6-40" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="16"/></svg>
+      <span class="divider optional" />
+      <button class="tool list" title="Bullet list" @click="actions.insertList('-')">
+        <PhListBullets :size="18" />
       </button>
-      <button class="editor-toolbar-btn" title="Highlight (Ctrl+Shift+H)" @click="actions.insertHighlight()">
-        <svg viewBox="0 0 256 256"><polyline points="88 128 24 192 96 216 136 176" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="16"/><path d="M184,160l-26.34,26.34a8,8,0,0,1-11.32,0L77.66,117.66a8,8,0,0,1,0-11.32L104,80" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="16"/><path d="M248,112l-50.34,50.34a8,8,0,0,1-11.32,0L101.66,77.66a8,8,0,0,1,0-11.32L152,16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="16"/></svg>
+      <button class="tool wide" title="Numbered list" @click="actions.insertList('1.')">
+        <PhListNumbers :size="18" />
       </button>
-      <button class="editor-toolbar-btn" title="Inline Code (Ctrl+`)" @click="actions.insertFormat('`', '`')">
-        <svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-      </button>
-      <button class="editor-toolbar-btn" title="Link (Ctrl+K)" @click="actions.insertFormat('[](', ')')">
-        <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-      </button>
-    </div>
-
-    <div class="tb-sep" />
-
-    <!-- Structure group -->
-    <div class="tb-group">
-      <HeadingPicker :actions="{ insertHeading: props.actions.insertHeading }" />
-      <button class="editor-toolbar-btn" title="Horizontal rule" @click="actions.insertFormat('\n\n---\n\n', '')">
-        <svg viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></svg>
-      </button>
-      <button class="editor-toolbar-btn" title="Bullet list" @click="actions.insertList('-')">
-        <svg viewBox="0 0 24 24"><line x1="9" y1="6" x2="20" y2="6"/><line x1="9" y1="12" x2="20" y2="12"/><line x1="9" y1="18" x2="20" y2="18"/><circle cx="4" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1" fill="currentColor" stroke="none"/></svg>
-      </button>
-      <button class="editor-toolbar-btn" title="Numbered list" @click="actions.insertList('1.')">
-        <svg viewBox="0 0 24 24"><line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>
-      </button>
-      <button class="editor-toolbar-btn" title="Task list (Ctrl+Shift+L)" @click="actions.insertTaskList()">
-        <svg viewBox="0 0 24 24"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-      </button>
-      <button class="editor-toolbar-btn" title="Blockquote (Ctrl+Q)" @click="actions.insertBlockquote()">
-        <svg viewBox="0 0 24 24"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"/></svg>
-      </button>
-      <button class="editor-toolbar-btn" title="Code block (Ctrl+Shift+~)" @click="actions.insertCodeBlock()">
-        <svg viewBox="0 0 256 256"><polyline points="64 88 16 128 64 168" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="16"/><polyline points="192 88 240 128 192 168" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="16"/><line x1="160" y1="40" x2="96" y2="216" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="16"/></svg>
-      </button>
-    </div>
-
-    <div class="tb-sep" />
-
-    <!-- Insert group -->
-    <div class="tb-group">
-      <button class="editor-toolbar-btn" title="Insert Mermaid diagram" @click="actions.insertFormat('\n```mermaid\n', '\n```\n')">
-        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M17.5 14v7M14 17.5h7"/></svg>
-      </button>
-      <button class="editor-toolbar-btn" title="Insert LaTeX math" @click="actions.insertFormat('\n$$\n', '\n$$\n')">
-        <svg viewBox="0 0 24 24"><text x="3" y="17" font-size="14" font-style="italic" stroke="none" fill="currentColor" font-family="serif">∑</text></svg>
-      </button>
-      <EmojiPicker :actions="{ insertEmoji: actions.insertEmoji }" />
-      <button class="editor-toolbar-btn" title="Insert table" @click="actions.insertFormat('\n| Column 1 | Column 2 |\n| --- | --- |\n| ', ' |')">
-        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
-      </button>
-      <button class="editor-toolbar-btn" title="Image (Ctrl+Shift+M)" @click="actions.insertFormat('![](', ')')">
-        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-      </button>
-      <button class="editor-toolbar-btn" title="Footnote" @click="actions.insertFootnote()">
-        <svg viewBox="0 0 256 256"><line x1="128" y1="40" x2="128" y2="216" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="16"/><line x1="48" y1="80" x2="208" y2="176" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="16"/><line x1="48" y1="176" x2="208" y2="80" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="16"/></svg>
-      </button>
-    </div>
-
-    <div class="tb-sep" />
-
-    <!-- Extra group -->
-    <div class="tb-group">
-      <button class="editor-toolbar-btn" title="Subscript (Ctrl+Shift+Y)" @click="actions.insertSubscript()">
-        <svg viewBox="0 0 256 256"><path d="M240,208H192l43.17-57.56A24,24,0,1,0,193.37,128" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="16"/><line x1="40" y1="56" x2="144" y2="176" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="16"/><line x1="144" y1="56" x2="40" y2="176" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="16"/></svg>
-      </button>
-      <button class="editor-toolbar-btn" title="Superscript (Ctrl+Shift+U)" @click="actions.insertSuperscript()">
-        <svg viewBox="0 0 256 256"><path d="M240,144H192l43.17-57.56A24,24,0,1,0,193.37,64" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="16"/><line x1="40" y1="80" x2="144" y2="200" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="16"/><line x1="144" y1="80" x2="40" y2="200" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="16"/></svg>
-      </button>
-    </div>
-
-    <!-- Pane toggles (far right) -->
-    <div class="tb-pane-toggles">
-      <button class="editor-toolbar-btn tb-clear-btn" title="Clear data" @click="$emit('clear-storage')">
-        <svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-      </button>
-      <div class="tb-sep" />
-      <label class="tb-autosave-label">
-        <input
-          :checked="autosave"
-          type="checkbox"
-          class="tb-autosave-check"
-          @click.prevent="$emit('update:autosave', !autosave)"
-        />
-        Autosave
-      </label>
       <button
-        class="tb-toggle tb-icon-toggle"
-        :title="theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'"
-        :aria-label="theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'"
-        @click="$emit('toggle-theme')"
+        class="tool optional"
+        title="Task list (Ctrl+Shift+L)"
+        @click="actions.insertTaskList"
       >
-        <svg v-if="theme === 'dark'" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 2v2" />
-          <path d="M12 20v2" />
-          <path d="M4.93 4.93l1.41 1.41" />
-          <path d="M17.66 17.66l1.41 1.41" />
-          <path d="M2 12h2" />
-          <path d="M20 12h2" />
-          <path d="M4.93 19.07l1.41-1.41" />
-          <path d="M17.66 6.34l1.41-1.41" />
-        </svg>
-        <svg v-else viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M21 12.79A9 9 0 1 1 11.21 3c0 0 0 0 0 0A7 7 0 0 0 21 12.79z" />
-        </svg>
+        <PhListChecks :size="18" />
       </button>
-      <button
-        class="tb-toggle"
-        :class="{ on: showEditor }"
-        :title="showEditor ? 'Hide editor pane' : 'Show editor pane'"
-        :aria-label="showEditor ? 'Hide editor pane' : 'Show editor pane'"
-        :aria-pressed="showEditor"
-        @click="$emit('toggle-editor')"
-      >Editor</button>
-      <button
-        class="tb-toggle"
-        :class="{ on: showPreview }"
-        :title="showPreview ? 'Hide preview pane' : 'Show preview pane'"
-        :aria-label="showPreview ? 'Hide preview pane' : 'Show preview pane'"
-        :aria-pressed="showPreview"
-        @click="$emit('toggle-preview')"
-      >Preview</button>
+      <button class="tool wide" title="Inline code" @click="actions.insertFormat('`', '`')">
+        <PhCode :size="18" />
+      </button>
+      <EmojiPicker class="emoji" :actions="actions" />
+      <span class="divider optional" />
+      <button class="tool insert" @click="open('Insert')">
+        <PhPlus :size="15" />
+        Insert
+      </button>
     </div>
+    <button v-else class="tool" @click="emit('help')">
+      <PhQuestion :size="17" />
+      Reference
+    </button>
+    <div class="modes" role="group" aria-label="View">
+      <button
+        v-for="mode in modes"
+        :key="mode"
+        :aria-pressed="currentMode === mode"
+        @click="emit('mode', mode)"
+      >
+        {{ mode.charAt(0).toUpperCase() + mode.slice(1) }}
+      </button>
+    </div>
+    <button class="tool optional" title="Focus mode" @click="emit('focus')">
+      <PhCornersOut :size="18" />
+    </button>
+  </div>
 
-    <!-- Filename Modal -->
-    <FilenameModal
-      :is-open="showFilenameModal"
-      :default-filename="defaultFilename"
-      @save="handleSaveAs"
-      @cancel="showFilenameModal = false"
-    />
+  <div
+    v-if="panel"
+    v-dialog-focus
+    class="palette-overlay"
+    role="dialog"
+    :aria-label="panel"
+    aria-modal="true"
+    @click.self="close"
+    @keydown.esc.stop.prevent="close"
+  >
+    <div class="palette">
+      <div class="panel-title">
+        {{ panel }}
+        <button aria-label="Close" class="tool" @click="close"><PhX :size="16" /></button>
+      </div>
+      <div v-if="panel === 'Commands'" class="command-query">
+        <PhMagnifyingGlass :size="18" />
+        <input
+          v-model="query"
+          placeholder="Search commands"
+          aria-label="Search commands"
+          @input="selected = 0"
+          @keydown.down.prevent="move(1)"
+          @keydown.up.prevent="move(-1)"
+          @keydown.enter.prevent="run(selected)"
+        />
+      </div>
+      <div ref="results" class="command-list">
+        <button
+          v-for="(cmd, i) in filtered"
+          :key="cmd.label"
+          :class="{ chosen: i === selected && panel === 'Commands', danger: cmd.danger }"
+          @click="run(i)"
+        >
+          <component :is="cmd.icon" :size="18" />
+          {{ cmd.label }}
+          <kbd v-if="cmd.key">{{ cmd.key }}</kbd>
+        </button>
+        <p v-if="!filtered.length" class="p-4 text-sm">No matching commands</p>
+      </div>
+    </div>
   </div>
 </template>
-
 <script setup lang="ts">
+  import { computed, ref, nextTick, type Component } from 'vue'
+  import {
+    PhFolderOpen,
+    PhFloppyDisk,
+    PhTextB,
+    PhTextItalic,
+    PhTextStrikethrough,
+    PhLink,
+    PhListBullets,
+    PhListNumbers,
+    PhListChecks,
+    PhCode,
+    PhPlus,
+    PhCornersOut,
+    PhQuestion,
+    PhX,
+    PhMagnifyingGlass,
+    PhGraph,
+    PhSigma,
+    PhTable,
+    PhImage,
+    PhQuotes,
+    PhMinus,
+    PhTextSuperscript,
+    PhTextSubscript,
+    PhHighlighter,
+    PhAsterisk,
+    PhDownloadSimple,
+    PhPrinter,
+    PhTrash,
+    PhMoon,
+    PhSidebarSimple,
+    PhTextH,
+  } from '@phosphor-icons/vue'
   import type { EditorActions } from '../composables/useEditorActions'
-  import EmojiPicker from './EmojiPicker.vue'
-  import FilenameModal from './FilenameModal.vue'
-  import HeadingPicker from './HeadingPicker.vue'
-
-  interface Props {
-    actions: EditorActions
-    autosave: boolean
-    theme: 'dark' | 'light'
-    showPreview: boolean
-    showEditor: boolean
+  import { vDialogFocus } from '../utils/dialogFocus'
+  type Mode = 'write' | 'split' | 'preview'
+  type Panel = 'Commands' | 'Export' | 'Insert'
+  interface Command {
+    label: string
+    icon: Component
+    run: () => void
+    key?: string
+    danger?: boolean
   }
-
-  const props = defineProps<Props>()
-
-  defineEmits<{
-    'toggle-preview': []
-    'toggle-editor': []
-    'toggle-theme': []
-    'update:autosave': [value: boolean]
-    'clear-storage': []
+  const props = defineProps<{
+    actions: EditorActions
+    showEditor: boolean
+    showPreview: boolean
+    compact: boolean
+    autosave: boolean
   }>()
-
-  const showFilenameModal = ref(false)
-
-  const defaultFilename = computed(() => {
-    return `document-${new Date().toISOString().split('T')[0]}`
+  const emit = defineEmits<{
+    mode: [value: Mode]
+    focus: []
+    help: []
+    saveAs: []
+    clear: []
+    theme: []
+    autosave: []
+    sidebar: []
+  }>()
+  const a = props.actions
+  const modes = computed<Mode[]>(() =>
+    props.compact ? ['write', 'preview'] : ['write', 'split', 'preview']
+  )
+  const currentMode = computed(() =>
+    props.showEditor ? (props.showPreview ? 'split' : 'write') : 'preview'
+  )
+  const panel = ref<Panel | null>(null)
+  const results = ref<HTMLElement | null>(null)
+  const query = ref('')
+  const selected = ref(0)
+  const open = (value: Panel) => {
+    query.value = ''
+    selected.value = 0
+    panel.value = value
+  }
+  const close = () => {
+    panel.value = null
+  }
+  defineExpose({ open, close })
+  const insert: Command[] = [
+    {
+      label: 'Mermaid diagram',
+      icon: PhGraph,
+      run: () => a.insertFormat('\n```mermaid\n', '\n```\n'),
+    },
+    { label: 'LaTeX math', icon: PhSigma, run: () => a.insertFormat('\n$$\n', '\n$$\n') },
+    {
+      label: 'Table',
+      icon: PhTable,
+      run: () => a.insertFormat('\n| Column 1 | Column 2 |\n| --- | --- |\n| ', ' |  |\n'),
+    },
+    { label: 'Image', icon: PhImage, key: 'Ctrl+Shift+M', run: () => a.insertFormat('![](', ')') },
+    { label: 'Code block', icon: PhCode, run: a.insertCodeBlock },
+    { label: 'Blockquote', icon: PhQuotes, run: a.insertBlockquote },
+    { label: 'Task list', icon: PhListChecks, run: a.insertTaskList },
+    { label: 'Numbered list', icon: PhListNumbers, run: () => a.insertList('1.') },
+    { label: 'Horizontal rule', icon: PhMinus, run: () => a.insertFormat('\n\n---\n\n', '') },
+    { label: 'Footnote', icon: PhAsterisk, run: a.insertFootnote },
+    { label: 'Highlight', icon: PhHighlighter, run: a.insertHighlight },
+    { label: 'Subscript', icon: PhTextSubscript, run: a.insertSubscript },
+    { label: 'Superscript', icon: PhTextSuperscript, run: a.insertSuperscript },
+    { label: 'Strikethrough', icon: PhTextStrikethrough, run: () => a.insertFormat('~~', '~~') },
+    { label: 'Heading', icon: PhTextH, run: () => a.insertHeading(2) },
+  ]
+  const downloads: Command[] = [
+    { label: 'Download Markdown', icon: PhDownloadSimple, run: a.exportMarkdownFile },
+    { label: 'Save As…', icon: PhFloppyDisk, key: 'Ctrl+Shift+S', run: () => emit('saveAs') },
+    { label: 'Export to PDF', icon: PhPrinter, run: a.exportPdf },
+  ]
+  const filtered = computed(() => {
+    if (panel.value === 'Insert') return insert
+    if (panel.value === 'Export') return downloads
+    const commands: Command[] = [
+      { label: 'Open Markdown', icon: PhFolderOpen, key: 'Ctrl+O', run: a.importMarkdownFile },
+      { label: 'Save', icon: PhFloppyDisk, key: 'Ctrl+S', run: a.saveContent },
+      { label: 'Focus mode', icon: PhCornersOut, run: () => emit('focus') },
+      { label: 'Toggle workspace', icon: PhSidebarSimple, run: () => emit('sidebar') },
+      { label: 'Switch theme', icon: PhMoon, run: () => emit('theme') },
+      {
+        label: props.autosave ? 'Disable autosave' : 'Enable autosave',
+        icon: PhFloppyDisk,
+        run: () => emit('autosave'),
+      },
+      { label: 'Quick reference', icon: PhQuestion, run: () => emit('help') },
+      ...downloads,
+      ...insert,
+      { label: 'Clear workspace data', icon: PhTrash, danger: true, run: () => emit('clear') },
+    ]
+    return commands.filter((c) => c.label.toLowerCase().includes(query.value.trim().toLowerCase()))
   })
-
-  const handleSaveAs = (filename: string) => {
-    props.actions.saveAsMarkdownFile(filename)
-    showFilenameModal.value = false
+  function move(step: number) {
+    const count = filtered.value.length
+    if (!count) return
+    selected.value = (selected.value + step + count) % count
+    results.value?.children[selected.value]?.scrollIntoView({ block: 'nearest' })
+  }
+  async function run(index: number) {
+    const cmd = filtered.value[index]
+    if (!cmd) return
+    close()
+    if (insert.includes(cmd) && !props.showEditor) emit('mode', 'write')
+    await nextTick()
+    cmd.run()
   }
 </script>
-
 <style scoped>
-.tb-bar {
-  display: flex;
-  align-items: center;
-  padding: 0 12px;
-  height: 38px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  flex-shrink: 0;
-  gap: 1px;
-  overflow-x: auto;
-}
-
-.tb-group { display: flex; align-items: center; gap: 1px; }
-
-.tb-sep {
-  width: 1px;
-  height: 15px;
-  background: var(--border);
-  margin: 0 5px;
-  flex-shrink: 0;
-}
-
-.editor-toolbar-btn {
-  width: 28px !important;
-  height: 26px !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  border-radius: 4px !important;
-  border: none !important;
-  background: transparent !important;
-  color: var(--icon) !important;
-  cursor: pointer !important;
-  transition: background 0.12s, color 0.12s !important;
-  flex-shrink: 0 !important;
-  padding: 0 !important;
-}
-
-.editor-toolbar-btn:hover {
-  background: var(--raised) !important;
-  color: var(--icon-strong) !important;
-}
-
-.editor-toolbar-btn svg {
-  width: 15px;
-  height: 15px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  display: block;
-  pointer-events: none;
-}
-
-.tb-pane-toggles {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.tb-autosave-label {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.75rem;
-  color: var(--muted);
-  cursor: pointer;
-  padding: 0 6px;
-  user-select: none;
-}
-
-.tb-autosave-check {
-  width: 12px;
-  height: 12px;
-  accent-color: var(--accent);
-  cursor: pointer;
-}
-
-.tb-toggle {
-  height: 24px;
-  padding: 0 10px;
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--muted);
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 0.75rem;
-  font-weight: 600;
-  font-family: inherit;
-  transition: all 0.12s;
-}
-
-.tb-icon-toggle {
-  width: 28px;
-  min-width: 28px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.tb-icon-toggle svg {
-  width: 14px;
-  height: 14px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.tb-toggle.on {
-  background: var(--toggle-active-bg);
-  border-color: var(--toggle-active-border);
-  color: var(--toggle-active-text);
-}
-
-.tb-toggle:hover {
-  color: var(--text);
-}
-
-.tb-clear-btn:hover {
-  background: var(--danger-soft) !important;
-  color: var(--danger) !important;
-}
+  .tb-bar,
+  .tools,
+  .modes,
+  .panel-title,
+  .command-query,
+  .command-list button {
+    display: flex;
+    align-items: center;
+  }
+  .tb-bar {
+    height: 46px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 12px;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .tools {
+    gap: 2px;
+  }
+  .divider {
+    height: 17px;
+    border-left: 1px solid var(--border);
+    margin: 0 6px;
+  }
+  .modes {
+    margin-left: auto;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .modes button {
+    font-size: 12px;
+    line-height: 25px;
+    color: var(--dim);
+    padding: 0 12px;
+    border-radius: 5px;
+    text-transform: capitalize;
+    font-weight: 600;
+  }
+  .modes button[aria-pressed='true'] {
+    color: var(--accent);
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px var(--accent-strong);
+  }
+  .palette-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: var(--overlay-bg);
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: clamp(12px, 12dvh, 120px) 12px 12px;
+  }
+  .palette {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: 0 18px 60px #0004;
+    border-radius: 12px;
+    width: min(460px, 100%);
+    max-height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .panel-title {
+    justify-content: space-between;
+    padding: 10px 10px 10px 18px;
+    font-weight: 600;
+    border-bottom: 1px solid var(--border);
+  }
+  .command-query {
+    margin: 12px 12px 0;
+    gap: 8px;
+    padding: 8px 12px;
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    background: var(--bg);
+  }
+  .command-query input {
+    flex: 1;
+    min-width: 0;
+    background: transparent;
+    outline: none;
+  }
+  .command-list {
+    overflow: auto;
+    padding: 8px;
+  }
+  .command-list button {
+    width: 100%;
+    padding: 10px 12px;
+    text-align: left;
+    gap: 12px;
+    font-size: 14px;
+    border-radius: 6px;
+  }
+  .chosen,
+  .command-list button:hover {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .command-list kbd {
+    margin-left: auto;
+    color: var(--dim);
+    font-size: 12px;
+  }
+  .danger {
+    color: var(--danger);
+  }
+  @media (max-width: 850px) {
+    .wide {
+      display: none;
+    }
+    .divider {
+      margin: 0 2px;
+    }
+  }
+  @media (max-width: 640px) {
+    .optional {
+      display: none;
+    }
+    .tools {
+      gap: 0;
+    }
+    .tb-bar {
+      padding: 0 6px;
+      gap: 0;
+    }
+    .modes button {
+      padding: 0 7px;
+      line-height: 29px;
+    }
+    .tool {
+      padding: 0 7px;
+    }
+    .insert {
+      gap: 2px;
+    }
+  }
+  @media (max-width: 379px) {
+    .emoji {
+      display: none;
+    }
+  }
+  @media (max-width: 365px) {
+    .list {
+      display: none;
+    }
+  }
 </style>

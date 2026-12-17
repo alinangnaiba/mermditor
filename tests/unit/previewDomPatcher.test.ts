@@ -29,6 +29,36 @@ describe('previewDomPatcher', () => {
     mermaidRenderMock.mockClear()
   })
 
+  it('keeps the latest preview when an earlier render finishes late', async () => {
+    const contentRoot = document.createElement('div')
+    let release!: (html: string) => void
+    const pending = new Promise<string>((resolve) => {
+      release = resolve
+    })
+    const options = {
+      contentRoot,
+      previousSections: [],
+      themeKey: 'dark' as const,
+      renderMermaidSection: createMermaidPreviewHtml,
+    }
+    let current = true
+    const earlier = updatePreviewSections({
+      ...options,
+      nextSections: splitMarkdownIntoPreviewSections('Pr'),
+      renderMarkdownSection: () => pending,
+      isCurrent: () => current,
+    })
+    current = false
+    await updatePreviewSections({
+      ...options,
+      nextSections: splitMarkdownIntoPreviewSections('Preview'),
+      renderMarkdownSection: async () => '<p>Preview</p>',
+    })
+    release('<p>Pr</p>')
+    await earlier
+    expect(contentRoot.textContent).toBe('Preview')
+  })
+
   it('preserves an unchanged mermaid container across non-mermaid edits', async () => {
     const root = document.createElement('div')
     document.body.appendChild(root)

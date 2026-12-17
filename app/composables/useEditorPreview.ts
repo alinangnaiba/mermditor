@@ -9,10 +9,7 @@ import {
   splitMarkdownIntoPreviewSections,
 } from '../utils/markdownItMermaid'
 import { logError } from '../../utils/logging'
-import {
-  updatePreviewSections,
-  type PreviewSectionState,
-} from '../utils/previewSectionRenderer'
+import { updatePreviewSections, type PreviewSectionState } from '../utils/previewSectionRenderer'
 import { useMarkdownRenderer } from './useMarkdownRenderer'
 import type { EditorTheme } from './editorTypes'
 
@@ -39,8 +36,7 @@ export const useEditorPreview = ({
     renderMermaidDiagrams,
     highlightSyntax,
     clearMermaidCache,
-  } =
-    useMarkdownRenderer()
+  } = useMarkdownRenderer()
 
   const PREVIEW_RENDER_DEBOUNCE_MS = 50
   const MERMAID_RENDER_DEBOUNCE_MS = 300
@@ -54,6 +50,7 @@ export const useEditorPreview = ({
   let cleanupScrollSync: (() => void) | null = null
   let renderRequestId = 0
   let lastMermaidSourceSignature = ''
+  let renderedSource = ''
   let previewSections: PreviewSectionState[] = []
 
   const cancelScheduledPreviewWork = (): void => {
@@ -67,7 +64,11 @@ export const useEditorPreview = ({
       previewAnimationFrame = null
     }
 
-    if (previewIdleCallback !== null && typeof window !== 'undefined' && 'cancelIdleCallback' in window) {
+    if (
+      previewIdleCallback !== null &&
+      typeof window !== 'undefined' &&
+      'cancelIdleCallback' in window
+    ) {
       window.cancelIdleCallback(previewIdleCallback)
       previewIdleCallback = null
     }
@@ -149,7 +150,8 @@ export const useEditorPreview = ({
       const nextSections = splitMarkdownIntoPreviewSections(nextContent)
       if (requestId !== renderRequestId) return
 
-      previewSections = await updatePreviewSections({
+      const rendered = await updatePreviewSections({
+        isCurrent: () => requestId === renderRequestId,
         contentRoot: previewRoot,
         nextSections,
         previousSections: previewSections,
@@ -158,6 +160,8 @@ export const useEditorPreview = ({
         renderMermaidSection: createMermaidPreviewHtml,
       })
       if (requestId !== renderRequestId) return
+      previewSections = rendered
+      renderedSource = nextContent
       lastMermaidSourceSignature = getMermaidSourceSignature(nextContent)
 
       if (previewRoot.querySelector('.mermaid:not([data-processed])')) {
@@ -171,6 +175,7 @@ export const useEditorPreview = ({
 
       await highlightSyntax(previewRoot)
     } catch (error) {
+      if (requestId !== renderRequestId) return
       logError('editor.refreshPreview', error)
       if (previewRoot) {
         previewRoot.innerHTML = '<p class="render-error">Failed to render preview.</p>'
@@ -284,11 +289,48 @@ export const useEditorPreview = ({
     }
   }
 
+  const toggleTask = (event: Event): void => {
+    const box = event.target
+    const view = editorViewRef.value
+    if (!(box instanceof HTMLInputElement) || !box.matches('.md-task-checkbox') || !view) return
+    const item = box.closest<HTMLElement>('li[data-task-line]')
+    if (!item) return
+    // Ignore stale preview clicks. Resolve positions from parser line maps, including
+    // the offset of this Markdown fragment after any Mermaid fences.
+    const section = previewSections.find((s) => s.element.contains(item))
+    const offset = section?.descriptor.sourceOffset
+    const lineIndex = Number(item.dataset.taskLine)
+    box.checked = !box.checked
+    if (
+      offset === undefined ||
+      !Number.isInteger(lineIndex) ||
+      lineIndex < 0 ||
+      view.state.doc.toString() !== renderedSource
+    )
+      return
+    const number = view.state.doc.lineAt(offset).number + lineIndex
+    if (number > view.state.doc.lines) return
+    const line = view.state.doc.line(number)
+    const prefix = /^[\s>]*(?:[-*+]|\d+[.)])\s+\[(?=[ xX]\]\s)/.exec(line.text)
+    if (!prefix) return
+    const from = line.from + prefix[0].length
+    view.dispatch({
+      changes: { from, to: from + 1, insert: box.checked ? ' ' : 'x' },
+      userEvent: 'input.task',
+    })
+  }
+
   const attachPreviewInteractions = (): void => {
     cleanupCodeBlockInteractions?.()
 
     if (previewContainer.value) {
-      cleanupCodeBlockInteractions = attachCodeBlockInteractions(previewContainer.value)
+      const container = previewContainer.value
+      const detachCode = attachCodeBlockInteractions(container)
+      container.addEventListener('change', toggleTask)
+      cleanupCodeBlockInteractions = () => {
+        container.removeEventListener('change', toggleTask)
+        detachCode()
+      }
     }
   }
 
@@ -300,6 +342,7 @@ export const useEditorPreview = ({
   }
 
   const cleanup = (): void => {
+    renderRequestId++
     cancelScheduledPreviewWork()
     if (mermaidTimeout) {
       clearTimeout(mermaidTimeout)

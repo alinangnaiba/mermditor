@@ -1,5 +1,5 @@
 <template>
-  <div v-if="!isMobile" ref="tabsContainerRef" class="workspace-tabs">
+  <div ref="tabsContainerRef" class="workspace-tab-list">
     <button
       v-for="fileId in openFileIds"
       :key="fileId"
@@ -7,7 +7,7 @@
       :class="{ active: fileId === activeFileId }"
       @click="openFile(fileId)"
     >
-      <span class="workspace-tab-dot" />
+      <span v-if="dirtyFiles.has(fileId)" class="workspace-tab-dot" title="Unsaved changes" />
       <span class="workspace-tab-name">{{ getFileName(fileId) }}</span>
       <span
         v-if="openFileIds.length > 1"
@@ -25,7 +25,7 @@
 
   /* eslint-disable no-unused-vars */
   interface Props {
-    isMobile: boolean
+    dirtyFiles: Set<string>
     openFileIds: string[]
     activeFileId: string
     getFileName: (fileId: string) => string
@@ -44,7 +44,7 @@
       if (!fileId || !tabsContainerRef.value) return
 
       await nextTick()
-      const activeTab = tabsContainerRef.value.querySelector<HTMLElement>('.workspace-tab.active')
+      const activeTab = tabsContainerRef.value?.querySelector<HTMLElement>('.workspace-tab.active')
       activeTab?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     }
   )

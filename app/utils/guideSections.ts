@@ -368,12 +368,13 @@ export const formattingShortcuts: GuideShortcut[] = [
 
 export const fileShortcuts: GuideShortcut[] = [
   { label: 'Import file', keys: ['Ctrl', 'O'] },
-  { label: 'Export / Save As', keys: ['Ctrl', 'Shift', 'S'] },
-  { label: 'Save (autosave)', keys: ['Ctrl', 'S'] },
+  { label: 'Save As', keys: ['Ctrl', 'Shift', 'S'] },
+  { label: 'Save locally or download Markdown', keys: ['Ctrl', 'S'] },
   { label: 'Find', keys: ['Ctrl', 'F'] },
 ]
 
 export const viewShortcuts: GuideShortcut[] = [
+  { label: 'Search commands', keys: ['Ctrl', 'Shift', 'K'] },
   { label: 'Toggle preview', keys: ['Ctrl', 'Shift', 'P'] },
   { label: 'Toggle editor', keys: ['Ctrl', 'Shift', 'E'] },
   { label: 'Image insert', keys: ['Ctrl', 'Shift', 'M'] },

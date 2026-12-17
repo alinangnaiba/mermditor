@@ -11,6 +11,7 @@ export interface PreviewSectionState {
 }
 
 interface UpdatePreviewSectionsOptions {
+  isCurrent?: () => boolean
   contentRoot: HTMLElement
   nextSections: PreviewSectionDescriptor[]
   previousSections: PreviewSectionState[]
@@ -39,10 +40,7 @@ const canPreserveSection = (
   return nextSection.kind !== 'mermaid' || previousSection.themeKey === themeKey
 }
 
-const createSectionElement = (
-  descriptor: PreviewSectionDescriptor,
-  html: string
-): HTMLElement => {
+const createSectionElement = (descriptor: PreviewSectionDescriptor, html: string): HTMLElement => {
   const element = document.createElement('div')
   element.setAttribute('data-preview-section-kind', descriptor.kind)
   element.setAttribute('data-preview-section-key', descriptor.key)
@@ -51,6 +49,7 @@ const createSectionElement = (
 }
 
 export const updatePreviewSections = async ({
+  isCurrent,
   contentRoot,
   nextSections,
   previousSections,
@@ -63,7 +62,7 @@ export const updatePreviewSections = async ({
   for (const [index, nextSection] of nextSections.entries()) {
     const previousSection = previousSections[index]
     if (canPreserveSection(previousSection, nextSection, themeKey)) {
-      nextSectionStates.push(previousSection)
+      nextSectionStates.push({ ...previousSection, descriptor: nextSection })
       continue
     }
 
@@ -79,6 +78,7 @@ export const updatePreviewSections = async ({
     })
   }
 
+  if (isCurrent && !isCurrent()) return previousSections
   const nextElements = nextSectionStates.map((section) => section.element)
   const structureChanged =
     nextElements.length !== previousSections.length ||

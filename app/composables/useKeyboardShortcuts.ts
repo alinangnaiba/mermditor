@@ -1,11 +1,41 @@
 import { onMounted, onUnmounted } from 'vue'
 import type { EditorActions } from './useEditorActions'
 
-export const useKeyboardShortcuts = (actions: EditorActions) => {
+export const useKeyboardShortcuts = (
+  actions: EditorActions,
+  controls: {
+    saveAs: () => void
+    togglePreview: () => void
+    toggleEditor: () => void
+    commands: () => void
+  }
+) => {
   const handleKeydown = (e: KeyboardEvent): void => {
+    if (
+      e.defaultPrevented ||
+      !(e.target instanceof HTMLElement) ||
+      e.target.closest('input,textarea,select,[role="dialog"],[data-emoji-picker]')
+    )
+      return
     if (e.ctrlKey || e.metaKey) {
       const key = e.key.toLowerCase()
 
+      const command = e.shiftKey
+        ? (
+            {
+              p: controls.togglePreview,
+              e: controls.toggleEditor,
+              k: controls.commands,
+              s: controls.saveAs,
+            } as Record<string, () => void>
+          )[key]
+        : undefined
+      if (command) {
+        e.preventDefault()
+        command()
+        return
+      }
+      if (!e.target.closest('.cm-content') && !['s', 'o'].includes(key)) return
       switch (key) {
         case 'b':
           e.preventDefault()
@@ -23,7 +53,7 @@ export const useKeyboardShortcuts = (actions: EditorActions) => {
           break
         case 'k':
           e.preventDefault()
-          actions.insertFormat('[](', ')') // Ctrl+K for link
+          actions.insertLink() // Ctrl+K for link
           break
         case 'q':
           e.preventDefault()
@@ -31,10 +61,10 @@ export const useKeyboardShortcuts = (actions: EditorActions) => {
           break
         case '`':
           e.preventDefault()
-            actions.insertFormat('`', '`') // Ctrl+` for inline code
+          actions.insertFormat('`', '`') // Ctrl+` for inline code
           break
         case '~':
-          // Handle Ctrl+Shift+~ 
+          // Handle Ctrl+Shift+~
           e.preventDefault()
           actions.insertCodeBlock()
           break
@@ -73,13 +103,8 @@ export const useKeyboardShortcuts = (actions: EditorActions) => {
           actions.importMarkdownFile() // Ctrl+O for open/import
           break
         case 's':
-          if (e.shiftKey) {
-            e.preventDefault()
-            actions.exportMarkdownFile() // Ctrl+Shift+S for export
-          } else {
-            e.preventDefault()
-            actions.saveContent() // Ctrl+S for save
-          }
+          e.preventDefault()
+          actions.saveContent()
           break
         // Headings - these are safe as they're numbers
         case '1':
@@ -111,11 +136,11 @@ export const useKeyboardShortcuts = (actions: EditorActions) => {
   }
 
   onMounted(() => {
-    document.addEventListener('keydown', handleKeydown)
+    document.addEventListener('keydown', handleKeydown, true)
   })
 
   onUnmounted(() => {
-    document.removeEventListener('keydown', handleKeydown)
+    document.removeEventListener('keydown', handleKeydown, true)
   })
 
   return {
