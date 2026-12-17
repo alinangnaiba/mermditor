@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test'
-import katex from 'katex'
 
 test.describe('merMDitor smoke coverage', () => {
   test.beforeEach(async ({ page }) => {
@@ -7,6 +6,36 @@ test.describe('merMDitor smoke coverage', () => {
       localStorage.clear()
       sessionStorage.clear()
     })
+  })
+
+  test('allows Nuxt startup without permitting arbitrary inline scripts', async ({ page }) => {
+    const response = await page.goto('/editor')
+    const policy = response?.headers()['content-security-policy'] ?? ''
+    const scripts = policy.split(';').find((rule) => rule.trim().startsWith('script-src '))
+    expect(scripts).toContain("'self'")
+    expect(scripts).not.toContain("'unsafe-inline'")
+    expect(policy).toContain("script-src-attr 'none'")
+    await expect(page.locator('.cm-content')).toBeVisible()
+  })
+
+  test('checks feedback authorization and rejects invalid requests before queueing', async ({
+    request,
+  }) => {
+    expect((await request.post('/api/jobs/process-feedback', { data: {} })).status()).toBe(401)
+    expect((await request.post('/api/suggestions', { data: {} })).status()).toBe(403)
+    const response = await request.get('/api/csrf')
+    expect((await response.json()).uploadFolder).toMatch(/^[a-f0-9]{64}$/)
+    const cookie = response.headers()['set-cookie']!.split(';')[0]!
+    const headers = { cookie, 'x-csrf-token': cookie.split('=')[1]! }
+    expect((await request.post('/api/suggestions', { headers, data: {} })).status()).toBe(400)
+    expect(
+      (
+        await request.post('/api/suggestions', {
+          headers,
+          data: { description: 'a'.repeat(65536) },
+        })
+      ).status()
+    ).toBe(413)
   })
 
   test('marketing routes render key content', async ({ page }) => {
@@ -34,7 +63,9 @@ test.describe('merMDitor smoke coverage', () => {
     await expect(page.locator('.editor-preview-inner')).toContainText('Smoke Heading')
     await expect(page.locator('.editor-preview-inner')).toContainText('Preview body')
 
-    const themeToggle = page.getByRole('button', { name: /switch to light mode|switch to dark mode/i })
+    const themeToggle = page.getByRole('button', {
+      name: /switch to light mode|switch to dark mode/i,
+    })
     await themeToggle.click()
     await expect(page.locator('html')).toHaveAttribute('data-editor-theme', /light|dark/)
   })
@@ -102,34 +133,36 @@ test.describe('merMDitor smoke coverage', () => {
     await expect(page.locator('.workspace-inline-input')).toHaveCount(0)
   })
 
-  test('print preview renders stored content', async ({ page }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem(
-        'mermditor-print-content',
-        '<h1>Printable Title</h1><p>PDF body</p><pre><code>const x = 1</code></pre>'
-      )
-    })
-
+  test('direct print preview cannot reopen a legacy stored document', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('mermditor-print-content', 'private'))
     await page.goto('/print-preview')
-    await expect(page.getByRole('heading', { name: /print preview/i })).toBeVisible()
-    await expect(page.locator('#print-content')).toContainText('Printable Title')
-    await expect(page.locator('#print-content')).toContainText('PDF body')
+    await expect(page).toHaveURL(/\/editor$/)
+    expect(await page.evaluate(() => localStorage.getItem('mermditor-print-content'))).toBeNull()
   })
 
-  test('print preview applies KaTeX styles to stored math', async ({ page }) => {
-    const math = katex.renderToString(String.raw`2 \cdot \frac{3}{\pi}`, { displayMode: true })
-    await page.addInitScript((html) => {
-      localStorage.setItem('mermditor-print-content', `<div class="katex-display">${html}</div>`)
-    }, math)
-
-    await page.goto('/print-preview')
-
-    const pagedMath = page.locator('.preview-container .katex').first()
+  test('export transfers the document once and renders math without persistent storage', async ({
+    page,
+  }) => {
+    await page.goto('/editor')
+    await page.locator('.cm-content').click()
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.insertText('# Printable Title\n\nPDF body\n\n$x = \\frac{3}{2}$')
+    await page.getByTitle('Export', { exact: true }).click()
+    const popup = page.waitForEvent('popup')
+    await page.getByText('Export to PDF', { exact: true }).click()
+    const preview = await popup
+    await expect(preview.locator('#print-content')).toContainText('Printable Title')
+    await expect(preview.locator('#print-content')).toContainText('PDF body')
+    expect(await page.evaluate(() => localStorage.getItem('mermditor-print-content'))).toBeNull()
+    const pagedMath = preview.locator('.preview-container .katex').first()
     await expect(pagedMath).toBeAttached()
 
     // Without katex.min.css the accessibility MathML copy renders alongside the HTML copy
     // and fraction stacks collapse inline.
     await expect(pagedMath.locator('.katex-mathml')).toHaveCSS('position', 'absolute')
-    await expect(pagedMath.locator('.katex-html .vlist-t').first()).toHaveCSS('display', 'inline-table')
+    await expect(pagedMath.locator('.katex-html .vlist-t').first()).toHaveCSS(
+      'display',
+      'inline-table'
+    )
   })
 })

@@ -79,6 +79,9 @@ const MERMAID_SECURE_CONFIG_KEYS = [
   'maxTextSize',
   'suppressErrorRendering',
   'maxEdges',
+  'themeCSS',
+  'themeVariables',
+  'htmlLabels',
   'flowchart',
 ] as const
 
@@ -254,6 +257,8 @@ export const initMermaid = async (config?: MermaidConfig): Promise<void> => {
       theme: theme || 'dark',
       themeVariables,
       securityLevel: 'strict',
+      maxTextSize: 50000,
+      maxEdges: 500,
       secure: [...MERMAID_SECURE_CONFIG_KEYS],
       flowchart,
       ...otherConfig,

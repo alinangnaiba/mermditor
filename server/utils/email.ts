@@ -1,6 +1,6 @@
 import { Resend } from 'resend'
 import { logError } from '../../utils/logging'
-import type { FeedbackAttachment, FeedbackAttachmentUploadFailure } from './feedbackAttachments'
+import type { FeedbackAttachment } from './feedbackAttachments'
 
 export interface FeedbackEmailInput {
   type: string
@@ -12,7 +12,6 @@ export interface FeedbackEmailInput {
   feedbackId: string
   submittedAt: string
   attachments?: FeedbackAttachment[]
-  attachmentUploadFailures?: FeedbackAttachmentUploadFailure[]
 }
 
 const escapeHtml = (value: string): string =>
@@ -40,17 +39,6 @@ const buildHtml = (input: FeedbackEmailInput): string => {
       </ul>
     `
     : ''
-  const uploadFailureList = input.attachmentUploadFailures?.length
-    ? `
-      <p><strong>Attachment upload failures:</strong></p>
-      <ul>
-        ${input.attachmentUploadFailures
-          .map((failure) => `<li>${escapeHtml(failure.filename)}: ${escapeHtml(failure.error)}</li>`)
-          .join('')}
-      </ul>
-    `
-    : ''
-
   return `
     <h2>New merMDitor feedback</h2>
     <p><strong>Type:</strong> ${escapeHtml(input.type)}</p>
@@ -59,7 +47,6 @@ const buildHtml = (input: FeedbackEmailInput): string => {
     <pre style="white-space:pre-wrap;font-family:inherit">${escapeHtml(input.description)}</pre>
     ${contact}
     ${attachmentList}
-    ${uploadFailureList}
     <p><strong>GitHub issue:</strong> <a href="${escapeHtml(input.issueUrl)}">#${input.issueNumber}</a></p>
     <p style="color:#666;font-size:12px">Feedback ID: ${escapeHtml(input.feedbackId)} · Submitted: ${escapeHtml(input.submittedAt)}</p>
   `
@@ -87,13 +74,16 @@ export const sendFeedbackNotification = async (input: FeedbackEmailInput): Promi
 
   const resend = new Resend(RESEND_API_KEY)
 
-  const { error } = await resend.emails.send({
-    from: FEEDBACK_EMAIL_FROM,
-    to: FEEDBACK_EMAIL_TO,
-    subject: `merMDitor feedback: [${input.type}] ${input.title}`,
-    html: buildHtml(input),
-    ...(input.email ? { replyTo: input.email } : {}),
-  })
+  const { error } = await resend.emails.send(
+    {
+      from: FEEDBACK_EMAIL_FROM,
+      to: FEEDBACK_EMAIL_TO,
+      subject: `merMDitor feedback: [${input.type}] ${input.title}`,
+      html: buildHtml(input),
+      ...(input.email ? { replyTo: input.email } : {}),
+    },
+    { idempotencyKey: input.feedbackId }
+  )
 
   if (error) {
     logError('email.sendFailed', new Error(error.message), {

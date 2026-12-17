@@ -12,6 +12,8 @@ import { highlightSyntax } from '../utils/syntaxHighlighter'
 import { sanitizeHtml } from '../utils/sanitizer'
 import { logError } from '../../utils/logging'
 
+export const MAX_PREVIEW_CHARS = 500_000
+
 export const useMarkdownRenderer = () => {
   const renderMarkdownFragment = async (content: string): Promise<string> => {
     if (!content) return ''
@@ -32,6 +34,8 @@ export const useMarkdownRenderer = () => {
     if (!content) return ''
 
     try {
+      if (content.length > MAX_PREVIEW_CHARS)
+        return '<p>Document exceeds the 500,000 character preview limit.</p>'
       // Step 1: Render basic markdown with plugins
       let html = await renderMarkdown(content)
 

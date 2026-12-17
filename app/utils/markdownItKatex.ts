@@ -71,6 +71,9 @@ export const processLatex = async (html: string): Promise<string> => {
 
   const renderOptions: KatexOptions = {
     throwOnError: false,
+    trust: false,
+    maxSize: 20,
+    maxExpand: 1000,
     strict: false,
   }
 
@@ -121,6 +124,9 @@ export const renderLatexExample = async (
 
     const renderOptions: KatexOptions = {
       throwOnError: false,
+      trust: false,
+      maxSize: 20,
+      maxExpand: 1000,
       strict: false,
     }
 

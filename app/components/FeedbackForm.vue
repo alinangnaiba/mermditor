@@ -11,13 +11,18 @@
           class="ff-type-btn"
           :class="{ active: form.type === opt.value }"
           @click="form.type = opt.value"
-        >{{ opt.label }}</button>
+        >
+          {{ opt.label }}
+        </button>
       </div>
     </div>
 
     <!-- Title -->
     <div class="ff-field">
-      <label class="ff-label" for="ff-title">Title <span class="ff-req">*</span></label>
+      <label class="ff-label" for="ff-title">
+        Title
+        <span class="ff-req">*</span>
+      </label>
       <input
         id="ff-title"
         v-model="form.title"
@@ -31,7 +36,10 @@
 
     <!-- Details -->
     <div class="ff-field">
-      <label class="ff-label" for="ff-details">Details <span class="ff-req">*</span></label>
+      <label class="ff-label" for="ff-details">
+        Details
+        <span class="ff-req">*</span>
+      </label>
       <textarea
         id="ff-details"
         v-model="form.description"
@@ -44,7 +52,10 @@
 
     <!-- Email -->
     <div class="ff-field">
-      <label class="ff-label" for="ff-email">Email <span class="ff-opt">(optional)</span></label>
+      <label class="ff-label" for="ff-email">
+        Email
+        <span class="ff-opt">(optional)</span>
+      </label>
       <input
         id="ff-email"
         v-model="form.email"
@@ -56,7 +67,10 @@
 
     <!-- Attachments -->
     <div v-if="isBugReport" class="ff-field">
-      <label class="ff-label" for="ff-attachments">Attachments <span class="ff-opt">(optional)</span></label>
+      <label class="ff-label" for="ff-attachments">
+        Attachments
+        <span class="ff-opt">(optional)</span>
+      </label>
       <input
         id="ff-attachments"
         ref="attachmentInput"
@@ -66,7 +80,10 @@
         class="ff-file-input"
         @change="selectAttachments"
       />
-      <p class="ff-attachment-help">Up to 10 screenshots or text files, 10 MB each. Uploaded files are linked publicly in the GitHub issue.</p>
+      <p class="ff-attachment-help">
+        Up to 10 screenshots or text files, 10 MB each. Uploaded files are linked publicly in the
+        GitHub issue.
+      </p>
 
       <ul v-if="selectedFiles.length" class="ff-attachment-list">
         <li v-for="(file, index) in selectedFiles" :key="`${file.name}-${file.size}-${index}`">
@@ -87,18 +104,19 @@
     <button
       type="submit"
       class="ff-submit"
-      :disabled="isSubmitting || !form.title || !form.description"
+      :disabled="isSubmitting || submitted || !uploadFolder || !form.title || !form.description"
     >
       <span v-if="!isSubmitting">Send Feedback</span>
       <span v-else>{{ submitLabel }}</span>
     </button>
 
-    <p class="ff-privacy">If you include your email, it'll only be used to follow up about this feedback — never shared or published.</p>
+    <p class="ff-privacy">
+      Your title, details and uploaded files will be public on GitHub. Keep sensitive information
+      out of them. Only the email field is private.
+    </p>
 
     <!-- Success -->
-    <div v-if="submitted" class="ff-notice ff-success">
-      Feedback submitted — thank you!
-    </div>
+    <div v-if="submitted" class="ff-notice ff-success">Feedback submitted — thank you!</div>
 
     <!-- Error -->
     <div v-if="error" class="ff-notice ff-error">
@@ -150,9 +168,9 @@
   }
 
   const typeOptions = [
-    { label: 'Bug',     value: 'Bug Report' },
+    { label: 'Bug', value: 'Bug Report' },
     { label: 'Feature', value: 'Feature Request' },
-    { label: 'Other',   value: 'Other' },
+    { label: 'Other', value: 'Other' },
   ]
 
   const form = ref({
@@ -170,12 +188,21 @@
   const rejectedAttachments = ref<FeedbackAttachmentUploadFailure[]>([])
   const isUploadingAttachments = ref(false)
   const isBugReport = computed(() => form.value.type === 'Bug Report')
-  const submitLabel = computed(() => isUploadingAttachments.value ? 'Uploading attachments…' : 'Submitting…')
+  const submitLabel = computed(() =>
+    isUploadingAttachments.value ? 'Uploading attachments…' : 'Submitting…'
+  )
 
   // Fetch CSRF token on mount so the csrf-token cookie is set before submission
-  onMounted(async () => {
-    await $fetch('/api/csrf')
-  })
+  const uploadFolder = ref('')
+  const prepareFeedback = async () => {
+    try {
+      const result = await $fetch('/api/csrf')
+      uploadFolder.value = result.uploadFolder
+    } catch {
+      error.value = 'Could not prepare the form. Refresh the page to try again.'
+    }
+  }
+  onMounted(prepareFeedback)
 
   const resetForm = () => {
     form.value = {
@@ -201,11 +228,14 @@
     }
   }
 
-  watch(() => form.value.type, (type) => {
-    if (type !== 'Bug Report') {
-      clearAttachments()
+  watch(
+    () => form.value.type,
+    (type) => {
+      if (type !== 'Bug Report') {
+        clearAttachments()
+      }
     }
-  })
+  )
 
   // Get CSRF token from cookie
   const getCsrfToken = (): string | undefined => {
@@ -234,7 +264,7 @@
       .trim()
       .slice(0, 120)
 
-    return safeName || 'attachment'
+    return safeName && !/^\.+$/.test(safeName) ? safeName : 'attachment'
   }
 
   const formatBytes = (size: number): string => {
@@ -292,11 +322,9 @@
     }
   }
 
-  const createUploadBatchId = (): string => {
-    return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
-  }
-
-  const uploadAttachments = async (csrfToken: string | undefined): Promise<{
+  const uploadAttachments = async (
+    csrfToken: string | undefined
+  ): Promise<{
     attachments: FeedbackAttachment[]
     attachmentUploadFailures: FeedbackAttachmentUploadFailure[]
   }> => {
@@ -308,14 +336,13 @@
     }
 
     isUploadingAttachments.value = true
-    const uploadBatchId = createUploadBatchId()
 
     for (const file of selectedFiles.value) {
       const filename = sanitizeAttachmentFilename(file.name)
       const contentType = getAttachmentContentType(file)
 
       try {
-        const blob = await upload(`feedback/${uploadBatchId}/${filename}`, file, {
+        const blob = await upload(`feedback/${uploadFolder.value}/${filename}`, file, {
           access: 'public',
           handleUploadUrl: '/api/feedback-attachments/upload',
           contentType,
@@ -328,10 +355,10 @@
           contentType,
           size: file.size,
         })
-      } catch (uploadError) {
+      } catch {
         attachmentUploadFailures.push({
           filename,
-          error: uploadError instanceof Error ? uploadError.message : 'Upload failed before feedback submission',
+          error: 'Upload failed. This file was not included.',
         })
       }
     }
@@ -341,21 +368,24 @@
   }
 
   const submitSuggestion = async () => {
+    if (isSubmitting.value || submitted.value || !uploadFolder.value) return
     isSubmitting.value = true
     error.value = ''
     try {
       const csrfToken = getCsrfToken()
       const { attachments, attachmentUploadFailures } = await uploadAttachments(csrfToken)
+      rejectedAttachments.value = attachmentUploadFailures
       await $fetch('/api/suggestions', {
         method: 'POST',
         body: {
           ...form.value,
           attachments,
-          attachmentUploadFailures,
         },
-        headers: csrfToken ? {
-          'x-csrf-token': csrfToken
-        } : {}
+        headers: csrfToken
+          ? {
+              'x-csrf-token': csrfToken,
+            }
+          : {},
       })
 
       submitted.value = true
@@ -374,203 +404,221 @@
 </script>
 
 <style scoped>
-form {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
+  form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
 
-.ff-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
+  .ff-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
 
-.ff-label {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--dim);
-}
+  .ff-label {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--dim);
+  }
 
-.ff-req { color: var(--accent); }
-.ff-opt { font-weight: 400; color: var(--muted); }
+  .ff-req {
+    color: var(--accent);
+  }
+  .ff-opt {
+    font-weight: 400;
+    color: var(--muted);
+  }
 
-.ff-type-group {
-  display: flex;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  overflow: hidden;
-}
+  .ff-type-group {
+    display: flex;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
 
-.ff-type-btn {
-  flex: 1;
-  padding: 7px 0;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--dim);
-  background: transparent;
-  border: none;
-  border-right: 1px solid var(--border);
-  cursor: pointer;
-  transition: color 0.12s, background 0.12s;
-}
+  .ff-type-btn {
+    flex: 1;
+    padding: 7px 0;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--dim);
+    background: transparent;
+    border: none;
+    border-right: 1px solid var(--border);
+    cursor: pointer;
+    transition:
+      color 0.12s,
+      background 0.12s;
+  }
 
-.ff-type-btn:last-child { border-right: none; }
+  .ff-type-btn:last-child {
+    border-right: none;
+  }
 
-.ff-type-btn:hover { color: var(--text); background: var(--raised); }
+  .ff-type-btn:hover {
+    color: var(--text);
+    background: var(--raised);
+  }
 
-.ff-type-btn.active {
-  color: var(--text);
-  background: var(--raised);
-  font-weight: 600;
-}
+  .ff-type-btn.active {
+    color: var(--text);
+    background: var(--raised);
+    font-weight: 600;
+  }
 
-.ff-input {
-  width: 100%;
-  background: var(--raised);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 8px 10px;
-  font-size: 0.875rem;
-  color: var(--text);
-  outline: none;
-  transition: border-color 0.12s;
-  font-family: inherit;
-  box-sizing: border-box;
-}
+  .ff-input {
+    width: 100%;
+    background: var(--raised);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 8px 10px;
+    font-size: 0.875rem;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.12s;
+    font-family: inherit;
+    box-sizing: border-box;
+  }
 
-.ff-input::placeholder { color: var(--muted); }
-.ff-input:focus { border-color: var(--accent); }
+  .ff-input::placeholder {
+    color: var(--muted);
+  }
+  .ff-input:focus {
+    border-color: var(--accent);
+  }
 
-.ff-input:-webkit-autofill,
-.ff-input:-webkit-autofill:hover,
-.ff-input:-webkit-autofill:focus {
-  -webkit-box-shadow: 0 0 0 100px var(--raised) inset;
-  -webkit-text-fill-color: var(--text);
-  caret-color: var(--text);
-  border-color: var(--accent);
-}
+  .ff-input:-webkit-autofill,
+  .ff-input:-webkit-autofill:hover,
+  .ff-input:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0 100px var(--raised) inset;
+    -webkit-text-fill-color: var(--text);
+    caret-color: var(--text);
+    border-color: var(--accent);
+  }
 
-.ff-textarea {
-  resize: vertical;
-  min-height: 110px;
-}
+  .ff-textarea {
+    resize: vertical;
+    min-height: 110px;
+  }
 
-.ff-file-input {
-  width: 100%;
-  color: var(--dim);
-  font-size: 0.8125rem;
-}
+  .ff-file-input {
+    width: 100%;
+    color: var(--dim);
+    font-size: 0.8125rem;
+  }
 
-.ff-file-input::file-selector-button {
-  margin-right: 10px;
-  padding: 7px 10px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  background: var(--raised);
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-}
+  .ff-file-input::file-selector-button {
+    margin-right: 10px;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--raised);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+  }
 
-.ff-attachment-help {
-  margin: 0;
-  font-size: 0.75rem;
-  line-height: 1.5;
-  color: var(--muted);
-}
+  .ff-attachment-help {
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: var(--muted);
+  }
 
-.ff-attachment-list,
-.ff-attachment-errors {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 0;
-  margin: 2px 0 0;
-  list-style: none;
-}
+  .ff-attachment-list,
+  .ff-attachment-errors {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 0;
+    margin: 2px 0 0;
+    list-style: none;
+  }
 
-.ff-attachment-list li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: 8px;
-  align-items: center;
-  min-height: 30px;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  background: var(--raised);
-  font-size: 0.8125rem;
-}
+  .ff-attachment-list li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 8px;
+    align-items: center;
+    min-height: 30px;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--raised);
+    font-size: 0.8125rem;
+  }
 
-.ff-attachment-list span:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+  .ff-attachment-list span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
-.ff-attachment-list span:nth-child(2) {
-  color: var(--muted);
-  white-space: nowrap;
-}
+  .ff-attachment-list span:nth-child(2) {
+    color: var(--muted);
+    white-space: nowrap;
+  }
 
-.ff-attachment-list button {
-  border: none;
-  background: transparent;
-  color: var(--accent);
-  font: inherit;
-  cursor: pointer;
-}
+  .ff-attachment-list button {
+    border: none;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    cursor: pointer;
+  }
 
-.ff-attachment-errors li {
-  color: #f85149;
-  font-size: 0.75rem;
-  line-height: 1.45;
-}
+  .ff-attachment-errors li {
+    color: #f85149;
+    font-size: 0.75rem;
+    line-height: 1.45;
+  }
 
-.ff-submit {
-  width: 100%;
-  padding: 10px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 0.9375rem;
-  font-weight: 700;
-  border: none;
-  border-radius: var(--radius);
-  cursor: pointer;
-  transition: background 0.15s;
-  margin-top: 2px;
-}
+  .ff-submit {
+    width: 100%;
+    padding: 10px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    border: none;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: background 0.15s;
+    margin-top: 2px;
+  }
 
-.ff-submit:hover:not(:disabled) { background: #5f9fff; }
+  .ff-submit:hover:not(:disabled) {
+    background: #5f9fff;
+  }
 
-.ff-submit:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
+  .ff-submit:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
 
-.ff-privacy {
-  text-align: center;
-  font-size: 0.8rem;
-  color: var(--muted);
-  margin: 0;
-}
+  .ff-privacy {
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin: 0;
+  }
 
-.ff-notice {
-  padding: 10px 14px;
-  border-radius: var(--radius);
-  font-size: 0.875rem;
-}
+  .ff-notice {
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    font-size: 0.875rem;
+  }
 
-.ff-success {
-  background: rgba(63, 185, 80, 0.1);
-  border: 1px solid var(--green);
-  color: var(--green);
-}
+  .ff-success {
+    background: rgba(63, 185, 80, 0.1);
+    border: 1px solid var(--green);
+    color: var(--green);
+  }
 
-.ff-error {
-  background: rgba(255, 80, 80, 0.08);
-  border: 1px solid #f85149;
-  color: #f85149;
-}
+  .ff-error {
+    background: rgba(255, 80, 80, 0.08);
+    border: 1px solid #f85149;
+    color: #f85149;
+  }
 </style>

@@ -98,7 +98,7 @@ Use \`inline code\` for short snippets`,
     id: 'links',
     title: 'Links & Images',
     description:
-      'Links use <code>[text](url)</code>. Images use the same syntax with a leading <code>!</code>. Add a quoted string after the URL for a tooltip.',
+      'Links use <code>[text](url)</code>. Images use the same syntax with a leading <code>!</code>. Add a quoted string after the URL for a tooltip. External images appear as links so opening a document keeps your browser from contacting image hosts.',
     examples: [
       {
         source: `[Link text](https://example.com)

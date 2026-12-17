@@ -2,14 +2,7 @@
 
 module.exports = {
   darkMode: 'selector',
-  content: [
-    './components/**/*.{js,vue,ts}',
-    './layouts/**/*.vue',
-    './pages/**/*.vue',
-    './plugins/**/*.{js,ts}',
-    './app.vue',
-    './error.vue',
-  ],
+  content: ['./app/**/*.{js,vue,ts}'],
   theme: {
     extend: {
       colors: {
@@ -20,24 +13,24 @@ module.exports = {
 
         // Semantic tokens matching CSS vars
         surface: {
-          primary: '#0c0f14',    // --bg
-          secondary: '#13171f',  // --surface
-          tertiary: '#191e28',   // --raised
+          primary: '#0c0f14', // --bg
+          secondary: '#13171f', // --surface
+          tertiary: '#191e28', // --raised
           quaternary: '#232836', // --border
         },
         text: {
-          primary: '#e2e6f0',   // --text
+          primary: '#e2e6f0', // --text
           secondary: '#8892a4', // --dim
-          tertiary: '#8892a4',  // --dim
-          quaternary: '#505869',// --muted
+          tertiary: '#8892a4', // --dim
+          quaternary: '#505869', // --muted
         },
         border: {
-          primary: '#232836',   // --border
+          primary: '#232836', // --border
           secondary: '#232836',
-          accent: '#4a8eff',    // --accent
+          accent: '#4a8eff', // --accent
         },
         accent: {
-          primary: '#4a8eff',   // --accent
+          primary: '#4a8eff', // --accent
           hover: '#5f9fff',
           active: '#3a7eef',
         },

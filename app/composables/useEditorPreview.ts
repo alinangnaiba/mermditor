@@ -10,7 +10,7 @@ import {
 } from '../utils/markdownItMermaid'
 import { logError } from '../../utils/logging'
 import { updatePreviewSections, type PreviewSectionState } from '../utils/previewSectionRenderer'
-import { useMarkdownRenderer } from './useMarkdownRenderer'
+import { MAX_PREVIEW_CHARS, useMarkdownRenderer } from './useMarkdownRenderer'
 import type { EditorTheme } from './editorTypes'
 
 interface UseEditorPreviewOptions {
@@ -147,6 +147,15 @@ export const useEditorPreview = ({
     try {
       if (!previewRoot) return
 
+      if (nextContent.length > MAX_PREVIEW_CHARS) {
+        cleanupMermaidControls(previewRoot)
+        previewSections = []
+        lastMermaidSourceSignature = ''
+        renderedSource = ''
+        previewRoot.textContent =
+          'Preview paused for documents over 500,000 characters. You can still edit and download the Markdown.'
+        return
+      }
       const nextSections = splitMarkdownIntoPreviewSections(nextContent)
       if (requestId !== renderRequestId) return
 
@@ -195,6 +204,10 @@ export const useEditorPreview = ({
     cancelScheduledPreviewWork()
 
     const requestId = ++renderRequestId
+    if (nextContent.length > MAX_PREVIEW_CHARS) {
+      void runPreviewRefresh(nextContent, requestId)
+      return
+    }
     const nextMermaidSourceSignature = getMermaidSourceSignature(nextContent)
 
     if (nextMermaidSourceSignature === lastMermaidSourceSignature) {

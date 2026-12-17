@@ -1,6 +1,6 @@
 import { Client } from '@upstash/qstash'
 import { logError } from '../../utils/logging'
-import type { FeedbackAttachment, FeedbackAttachmentUploadFailure } from './feedbackAttachments'
+import type { FeedbackAttachment } from './feedbackAttachments'
 
 export interface FeedbackJob {
   feedbackId: string
@@ -10,10 +10,13 @@ export interface FeedbackJob {
   email?: string
   submittedAt: string
   attachments?: FeedbackAttachment[]
-  attachmentUploadFailures?: FeedbackAttachmentUploadFailure[]
 }
 
-const WORKER_PATH = '/api/jobs/process-feedback'
+export const workerUrl = () => {
+  const origin = process.env.APP_ORIGIN
+  if (!origin) throw createError({ statusCode: 500, statusMessage: 'Missing application origin' })
+  return new URL('/api/jobs/process-feedback', origin).href
+}
 
 /**
  * Publish a feedback job to QStash. QStash will durably deliver it to the
@@ -38,7 +41,7 @@ export const enqueueFeedbackJob = async (job: FeedbackJob): Promise<void> => {
 
   try {
     await client.publishJSON({
-      url: `${APP_ORIGIN}${WORKER_PATH}`,
+      url: workerUrl(),
       body: job,
       // De-duplicate retries / double submissions for the same feedback item.
       deduplicationId: job.feedbackId,

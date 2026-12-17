@@ -1,9 +1,8 @@
-import { nextTick, onMounted, ref } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Previewer } from 'pagedjs'
-import { loadKatexStyles } from '../utils/markdownItKatex'
 import { cleanupMermaidControls, renderMermaidDiagrams } from '../utils/markdownItMermaid'
-import { sanitizeHtml } from '../utils/sanitizer'
+import { useMarkdownRenderer } from './useMarkdownRenderer'
 import {
   getPageStylesForPagedJS,
   getPrintMediaStyles,
@@ -53,18 +52,7 @@ export const usePrintPreview = () => {
     document.head.appendChild(styleEl)
   }
 
-  const loadContent = (): void => {
-    if (!import.meta.client) return
-
-    document.documentElement.classList.remove('dark')
-    const storedContent = localStorage.getItem('mermditor-print-content')
-    if (storedContent) {
-      content.value = sanitizeHtml(storedContent)
-      return
-    }
-
-    router.push('/editor')
-  }
+  const { renderMarkdown } = useMarkdownRenderer()
 
   // Paged.js splits tall inline SVGs across pages and loses their contents, so each diagram
   // is flattened into an atomic image before pagination.
@@ -145,33 +133,30 @@ export const usePrintPreview = () => {
       cleanupMermaidControls(printContentRoot)
     }
 
-    await renderMermaidDiagrams({
-      theme: 'default',
-      startOnLoad: false,
-      htmlLabels: false,
-      flowchart: { htmlLabels: false },
-      themeVariables: {
-        primaryColor: '#2563eb',
-        primaryTextColor: '#111827',
-        primaryBorderColor: '#e5e7eb',
-        lineColor: '#374151',
-        secondaryColor: '#f3f4f6',
-        tertiaryColor: '#ffffff',
-        background: '#ffffff',
-        mainBkg: '#ffffff',
-        secondBkg: '#f3f4f6',
-        tertiaryBkg: '#e5e7eb',
+    await renderMermaidDiagrams(
+      {
+        theme: 'default',
+        startOnLoad: false,
+        htmlLabels: false,
+        flowchart: { htmlLabels: false },
+        themeVariables: {
+          primaryColor: '#2563eb',
+          primaryTextColor: '#111827',
+          primaryBorderColor: '#e5e7eb',
+          lineColor: '#374151',
+          secondaryColor: '#f3f4f6',
+          tertiaryColor: '#ffffff',
+          background: '#ffffff',
+          mainBkg: '#ffffff',
+          secondBkg: '#f3f4f6',
+          tertiaryBkg: '#e5e7eb',
+        },
       },
-    }, printContentRoot ?? document)
+      printContentRoot ?? document
+    )
 
     flattenMermaidDiagramsForPrint(printContentRoot ?? document)
     normalizeCodeBlocksForPrint(printContentRoot ?? document)
-
-    // Stored content arrives with math already rendered, so this tab never ran loadKatex().
-    // The stylesheet must be in place before paged.js measures layout.
-    if (printContentRoot?.querySelector('.katex')) {
-      await loadKatexStyles()
-    }
 
     const paged = new Previewer()
     const source = printContentRoot
@@ -210,11 +195,42 @@ export const usePrintPreview = () => {
     }
   }
 
-  onMounted(async () => {
-    loadContent()
-    setTimeout(() => {
-      initializePreview()
-    }, 500)
+  let timeout: ReturnType<typeof setTimeout>
+  const stopListening = () => {
+    window.removeEventListener('message', receive)
+    clearTimeout(timeout)
+  }
+  const receive = async (event: MessageEvent) => {
+    if (
+      event.origin !== location.origin ||
+      event.source !== window.opener ||
+      event.data?.type !== 'print-document' ||
+      typeof event.data.markdown !== 'string'
+    )
+      return
+    stopListening()
+    window.opener = null
+    content.value = await renderMarkdown(event.data.markdown)
+    await initializePreview()
+  }
+
+  onMounted(() => {
+    document.documentElement.classList.remove('dark')
+    if (!window.opener) {
+      void router.replace('/editor')
+      return
+    }
+    window.addEventListener('message', receive)
+    timeout = setTimeout(() => {
+      stopListening()
+      void router.replace('/editor')
+    }, 10000)
+    window.opener.postMessage('print-ready', location.origin)
+  })
+
+  onUnmounted(() => {
+    stopListening()
+    if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl)
   })
 
   return {

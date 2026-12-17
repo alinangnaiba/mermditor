@@ -1,5 +1,35 @@
 import DOMPurify from 'dompurify'
 
+// Use a separate purifier so Markdown rules do not mutate Mermaid's DOMPurify instance.
+const htmlPurifier = typeof window === 'undefined' ? null : DOMPurify(window)
+htmlPurifier?.addHook('uponSanitizeAttribute', (node, attr) => {
+  if (attr.attrName === 'src') {
+    const value = attr.attrValue.trim()
+    // Only bundled static images and embedded raster data can load automatically.
+    attr.keepAttr =
+      node.nodeName === 'IMG' &&
+      (/^data:image\/(?:png|jpeg|gif|webp);base64,/i.test(value) ||
+        (/^\/(?:favicon\.ico|[a-zA-Z0-9_/-]+\.(?:png|jpe?g|webp|gif))$/i.test(value) &&
+          !value.startsWith('//')))
+  }
+  if (attr.attrName === 'style') {
+    // KaTeX needs measured layout properties, never arbitrary author CSS.
+    if (!(node instanceof Element) || !node.closest('.katex')) {
+      attr.keepAttr = false
+      return
+    }
+    attr.attrValue = attr.attrValue
+      .split(';')
+      .filter((rule) =>
+        /^\s*(?:(?:height|width|min-width|top|left|vertical-align|margin-(?:left|right|top)|padding-left|border-(?:bottom|right)-width|font-size):\s*-?[0-9.]+(?:em|ex|px|%)?|color:\s*(?:#[a-f0-9]{3,8}|[a-z]+))\s*$/i.test(
+          rule
+        )
+      )
+      .join(';')
+    attr.keepAttr = !!attr.attrValue
+  }
+})
+
 const sanitizeOnClient = <T extends string>(
   content: string,
   sanitizer: (nextContent: string) => T
@@ -15,7 +45,8 @@ const sanitizeOnClient = <T extends string>(
 
 export const sanitizeHtml = (html: string): string => {
   return sanitizeOnClient(html, (nextHtml) =>
-    DOMPurify.sanitize(nextHtml, {
+    htmlPurifier!.sanitize(nextHtml, {
+      // prettier-ignore
       ALLOWED_TAGS: [
         'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
         'p', 'br', 'strong', 'em', 'u', 's',
@@ -36,6 +67,7 @@ export const sanitizeHtml = (html: string): string => {
         'menclose', 'mphantom', 'mpadded', 'mglyph', 'annotation',
         'annotation-xml',
       ],
+      // prettier-ignore
       ALLOWED_ATTR: [
         'href', 'src', 'alt', 'title', 'class', 'id', 'name',
         'width', 'height', 'style', 'viewBox', 'd', 'fill',
@@ -58,7 +90,6 @@ export const sanitizeHtml = (html: string): string => {
         'xmlns:xlink',
       ],
       ALLOW_DATA_ATTR: true,
-      ALLOWED_URI_REGEXP: /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|cid|xmpp|data):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
     })
   )
 }
