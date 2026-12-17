@@ -6,6 +6,23 @@ export default defineNuxtConfig({
   devtools: { enabled: false },
   experimental: { componentIslands: false },
   modules: ['@nuxt/eslint'],
+  vite: {
+    plugins: [
+      {
+        // Remove once Nuxt's Vite builder uses dev.sourcemap.css for both builds.
+        name: 'nuxt-css-sourcemap-compat',
+        config(config) {
+          if (config.css?.devSourcemap === undefined) return
+          const css = config.css.devSourcemap
+          delete config.css.devSourcemap
+          const sourcemap = config.dev?.sourcemap
+          if (typeof sourcemap !== 'boolean' && sourcemap?.css === undefined) {
+            return { dev: { sourcemap: { css } } }
+          }
+        },
+      },
+    ],
+  },
   postcss: {
     plugins: {
       tailwindcss: {},
